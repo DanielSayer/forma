@@ -63,3 +63,24 @@ test.each([
 ])("rejects invalid definitions including hidden nodes: %j", (node) => {
   expect(() => openApp({ ...definition, view: [node] })).toThrow();
 });
+
+test("accepts inline actions and extra siblings while validating each", () => {
+  const input = {
+    name: "Test",
+    state: { list: [] as string[], draft: "abc" },
+    view: [
+      [
+        "stack",
+        [["button", "Add", ["append", "list", "$draft"], ["set", "draft", ""]]],
+        ["repeat", "list", [["text", "$item"]]],
+      ],
+    ],
+  };
+  const app = openApp(input);
+  const next = run(app, render(app)[0].children![0].actions!);
+  expect(render(next)[0].children![1].label).toBe("abc");
+  expect(next.state.draft).toBe("");
+  expect(() =>
+    openApp({ ...input, view: [["button", "Bad", ["toggle", "draft"], ["invalid", "draft"]]] }),
+  ).toThrow();
+});

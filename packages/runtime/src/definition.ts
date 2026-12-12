@@ -74,30 +74,28 @@ export function parseDefinition(input: unknown): Definition {
       args.forEach((a) => expression(a, repeat, depth + 1));
     } else check(scalar.safeParse(e).success, "Invalid literal");
   }
-  function nodes(children: unknown, repeat = false, depth = 0) {
+  function nodes(children: unknown, repeat = false, depth = 0): View[] {
     check(
       Array.isArray(children) && children.length && depth < 10,
       "Expected a non-empty list of views within depth limit",
     );
-    for (const child of children) {
+    return children.map((child): View => {
       check(--budget >= 0, "Too many components");
-      const [op, a, b, ...extra] = tuple(child);
-      check(!extra.length, "Too many arguments for " + op);
+      const node = tuple(child);
+      const [op, a, b, ...extra] = node;
+      if (["row", "stack", "grid"].includes(op)) {
+        const siblings =
+          Array.isArray(a) && Array.isArray(a[0]) ? [...a, ...node.slice(2)] : node.slice(1);
+        return [op, nodes(siblings, repeat, depth + 1)];
+      }
+      check(!extra.length || op === "button", "Too many arguments for " + op);
       switch (op) {
-        case "row":
-        case "stack":
-        case "grid":
-          check(b === undefined, "Wrap children in a list");
-          nodes(a, repeat, depth + 1);
-          break;
         case "repeat":
           check(!repeat && Array.isArray(field(a)), "Repeat needs a list and cannot nest");
-          nodes(b, true, depth + 1);
-          break;
+          return [op, a, nodes(b, true, depth + 1)];
         case "when":
           expression(a, repeat);
-          nodes(b, repeat, depth + 1);
-          break;
+          return [op, a, nodes(b, repeat, depth + 1)];
         case "heading":
         case "text":
         case "progress":
@@ -120,7 +118,9 @@ export function parseDefinition(input: unknown): Definition {
             Array.isArray(b) && b.length > 0 && b.length <= 12,
             "Button needs a list of actions",
           );
-          for (const action of b) {
+          const actions = Array.isArray(b[0]) ? [...b, ...extra] : [b, ...extra];
+          check(actions.length <= 12, "Too many actions");
+          for (const action of actions) {
             const [kind, k, arg, ...rest] = tuple(action);
             const initial = field(k);
             check(
@@ -136,15 +136,15 @@ export function parseDefinition(input: unknown): Definition {
             );
             if (arg !== undefined) expression(arg, repeat);
           }
-          break;
+          return [op, a, actions];
         }
         default:
           throw Error("Unknown component: " + op);
       }
-    }
+      return node;
+    });
   }
-  nodes(view);
-  return result.data as Definition;
+  return { ...result.data, view: nodes(view) };
 }
 
 export function install(input: unknown, previous?: State): App {
