@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: "./e2e",
   use: { baseURL },
   webServer: {
-    command: "pnpm dev --host 127.0.0.1 --port 5174 --strictPort",
+    command: "pnpm dev --host 127.0.0.1 --port 5174 --strictPort --bypass-lock",
     url: baseURL,
   },
 });
