@@ -1,7 +1,6 @@
 import { openApp, render, run, type App, type Control } from "@forma/runtime";
 import { Check, Plus } from "lucide-react";
 import { Button } from "./ui/button";
-import { Landscape } from "./Landscape";
 import type { ReactNode } from "react";
 
 export function Preview({
@@ -108,8 +107,7 @@ export function Preview({
   const checked = selections.filter((c) => c.checked).length;
   return (
     <section className="preview">
-      <div className="cover">
-        <Landscape />
+      <div className="app-header">
         <h2>{app.definition.name}</h2>
         {total > 0 && (
           <div className="summary">

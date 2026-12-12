@@ -15,39 +15,27 @@ fieldset {
 .editing fieldset {
   margin-bottom: 22px;
 }
-.cover {
-  isolation: isolate;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: start;
-  min-height: 162px;
-  padding: 28px var(--pad);
-  background: #efefff;
+.app-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 26px var(--pad) 0;
 }
-.landscape {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-}
-.cover h2 {
-  font-size: clamp(28px, 4vw, 36px);
+.app-header h2 {
+  font-size: clamp(24px, 4vw, 30px);
   font-weight: 650;
   letter-spacing: -0.052em;
   line-height: 1.15;
-  max-width: 62%;
   text-wrap: balance;
 }
 .summary {
+  grid-column: 1 / -1;
   display: flex;
   gap: 12px;
   align-items: center;
   color: #4c506d;
   font-size: 13px;
-  margin-top: 15px;
   font-weight: 500;
 }
 progress {
@@ -75,20 +63,12 @@ progress::-webkit-progress-value {
 .summary progress::-webkit-progress-bar {
   background: #d2d1eb;
 }
-.cover .expand {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  background: #ffffffab;
-  border: 1px solid #ffffff8c;
-  color: #30365d;
-  backdrop-filter: blur(10px);
-}
-.cover .expand:hover {
-  background: white;
+.app-header .expand {
+  grid-area: 1 / 2;
+  color: #565a70;
 }
 .contents-area {
-  padding: 28px var(--pad) 30px;
+  padding: 22px var(--pad) 30px;
 }
 .stack,
 .row,
@@ -217,26 +197,8 @@ progress::-webkit-progress-value {
     --pad: 18px;
     border-radius: 21px;
   }
-  .cover {
-    min-height: 134px;
-  }
-  .landscape {
-    width: 135%;
-    left: -35%;
-    mask-image: linear-gradient(to right, transparent 46%, black 86%);
-  }
-  .cover h2 {
-    max-width: 77%;
-  }
-  .cover .expand {
-    top: 12px;
-    right: 12px;
-  }
-  .summary {
-    flex-direction: column-reverse;
-    align-items: flex-start;
-    gap: 7px;
-    margin-top: 8px;
+  .app-header {
+    padding-top: 18px;
   }
   .contents-area {
     padding-block: 19px;
