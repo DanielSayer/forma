@@ -104,14 +104,16 @@ export function parseDefinition(input: unknown): Definition {
           else check(b === undefined, "Unexpected text argument");
           break;
         case "input":
-        case "checkbox":
+        case "checkbox": {
+          const binding = Array.isArray(b) && b.length === 1 ? b[0] : b;
           check(
             typeof a === "string" &&
               a.trim() &&
-              typeof field(b) === (op === "input" ? "string" : "boolean"),
+              typeof field(binding) === (op === "input" ? "string" : "boolean"),
             "Invalid binding for " + op,
           );
-          break;
+          return [op, a, binding];
+        }
         case "button": {
           expression(a, repeat);
           check(

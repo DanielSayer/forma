@@ -84,3 +84,9 @@ test("accepts inline actions and extra siblings while validating each", () => {
     openApp({ ...input, view: [["button", "Bad", ["toggle", "draft"], ["invalid", "draft"]]] }),
   ).toThrow();
 });
+
+test("binds a single wrapped input key without accepting an expression as a target", () => {
+  const input = { name: "Entry", state: { draft: "" }, view: [["input", "Value", ["draft"]]] };
+  expect(render(openApp(input))[0].field).toBe("draft");
+  expect(() => openApp({ ...input, view: [["input", "Value", ["draft", "other"]]] })).toThrow();
+});
