@@ -1,5 +1,7 @@
 import { performance } from "node:perf_hooks";
-import type { Plugin } from "vite";
+import { loadEnv, type Plugin } from "vite";
+import { chatSession } from "./server/chatgpt.ts";
+import { generateOpenAI, providerMessage, ProviderError } from "./server/openai.ts";
 
 const instructions = `Build an interactive app from primitives. Respond ONLY with a compact JSON object {"name":"short title","state":{...},"view":[...nodes]}. No code or markdown. Only these three keys. No templates.
 State values are finite numbers, strings, booleans or flat arrays of these. Use simple identifier keys. Keep all previous keys and types when editing. Return the full updated definition. Retained fields keep their live values regardless of defaults. Change behaviour through views/actions and use new fields for new data.
@@ -14,7 +16,12 @@ export function generator(): Plugin {
   return {
     name: "forma-local",
     configureServer(server) {
-      server.middlewares.use("/api/generate", async (req, res) => {
+      const chat = chatSession();
+      server.httpServer?.once("close", chat.disconnect);
+      const env = loadEnv(server.config.mode, server.config.envDir, ["OPENAI_", "FORMA_"]);
+      const apiModel = env.FORMA_OPENAI_MODEL || "gpt-5.4-mini";
+      server.middlewares.use("/api", async (req, res) => {
+        res.setHeader("Cache-Control", "no-store");
         res.setHeader("Content-Type", "application/json");
         const origin = req.headers.origin;
         if (
@@ -29,7 +36,8 @@ export function generator(): Plugin {
           res.writeHead(403).end("{}");
           return;
         }
-        const model = process.env.FORMA_MODEL || "gpt-oss:20b";
+        const model = env.FORMA_MODEL || "gpt-oss:20b";
+        let local = false;
         const start = performance.now();
         try {
           let body = "";
@@ -41,11 +49,55 @@ export function generator(): Plugin {
               return;
             }
           }
-          const { prompt, definition } = JSON.parse(body);
+          const {
+            prompt,
+            definition,
+            provider = "ollama",
+            session,
+            model: selection,
+          } = JSON.parse(body);
+          switch (req.url) {
+            case "/connect":
+              res.end(JSON.stringify(await chat.start()));
+              return;
+            case "/session":
+              res.end(JSON.stringify(chat.status(session)));
+              return;
+            case "/disconnect":
+              chat.signOut(session);
+              res.end("{}");
+              return;
+            case "/generate":
+              break;
+            default:
+              res.writeHead(404).end("{}");
+              return;
+          }
           if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 2000) {
             res.writeHead(400).end("{}");
             return;
           }
+          if (provider === "openai" || provider === "chatgpt") {
+            const key =
+              provider === "chatgpt" ? chat.access(session, selection) : env.OPENAI_API_KEY;
+            if (!key)
+              throw new ProviderError(
+                "Set OPENAI_API_KEY in apps/web/.env.local and restart pnpm dev to use the separately billed API.",
+              );
+            const result = await generateOpenAI(
+              key,
+              provider === "chatgpt" ? selection : apiModel,
+              prompt,
+              definition,
+            );
+            res.end(JSON.stringify({ ...result, ms: Math.round(performance.now() - start) }));
+            return;
+          }
+          if (provider !== "ollama") {
+            res.writeHead(400).end("{}");
+            return;
+          }
+          local = true;
           const reply = await fetch("http://127.0.0.1:11434/api/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -82,7 +134,11 @@ export function generator(): Plugin {
               ms: Math.round(performance.now() - start),
             }),
           );
-        } catch {
+        } catch (error) {
+          if (!local) {
+            res.writeHead(502).end(JSON.stringify({ error: providerMessage(error) }));
+            return;
+          }
           res.writeHead(502).end(
             JSON.stringify({
               error:
