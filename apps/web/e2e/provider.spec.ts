@@ -14,3 +14,59 @@ test("empty prompts never reach the model", async ({ request, baseURL }) => {
   });
   expect(response.status()).toBe(400);
 });
+
+test("ChatGPT requires a connected session and never falls back to API billing", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await page.goto("/");
+  const providers = page.getByLabel("AI provider");
+  await expect(providers).toHaveValue("ollama");
+  await page.getByLabel("Prompt").fill("A rainy day counter");
+  await providers.selectOption("chatgpt");
+  await expect(page.getByLabel("Build app")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Continue with ChatGPT" })).toBeVisible();
+  const response = await request.post("/api/generate", {
+    headers: { Origin: baseURL! },
+    data: { prompt: "Example", provider: "chatgpt", session: "invalid", model: "unavailable" },
+  });
+  expect(response.ok()).toBe(false);
+  expect((await response.json()).error).toContain("Reconnect");
+  await providers.selectOption("openai");
+  await expect(page.getByText(/API usage is billed separately/)).toBeVisible();
+  await expect(page.getByLabel("Prompt")).toHaveValue("A rainy day counter");
+});
+
+test("OpenAI preview uses the compiled definition while preserving raw output in the inspector", async ({
+  page,
+}) => {
+  await page.route("**/api/generate", (route) => {
+    expect(route.request().postDataJSON().provider).toBe("openai");
+    return route.fulfill({
+      json: {
+        model: "fixture",
+        raw: '{"name":"Raw output"}',
+        definition: {
+          name: "Timer",
+          state: { count: 0 },
+          view: [
+            ["text", "$count"],
+            ["button", "Tick", [["increment", "count", 1]]],
+          ],
+        },
+        input: 78,
+        output: 41,
+        ms: 125,
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByLabel("AI provider").selectOption("openai");
+  await page.getByLabel("Prompt").fill("A timer");
+  await page.getByLabel("Build app").click();
+  await page.getByRole("button", { name: "Tick" }).click();
+  await expect(page.locator("fieldset")).toContainText("1");
+  await page.getByRole("button", { name: "Inspector" }).click();
+  await expect(page.locator("aside")).toContainText("Raw output");
+});

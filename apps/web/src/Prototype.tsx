@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { openApp, type App } from "@forma/runtime";
 import { Preview } from "./Preview";
+import { useProvider } from "./Provider";
 
 const storage = "forma.prototype.v1";
 function restore() {
@@ -41,6 +42,7 @@ const suggestions = [
   },
 ];
 type Result = {
+  definition?: unknown;
   raw: string;
   model: string;
   input: number;
@@ -50,6 +52,7 @@ type Result = {
 };
 
 export function Prototype() {
+  const source = useProvider();
   const [app, setApp] = useState(restore);
   const [prompt, setPrompt] = useState("");
   const [result, setResult] = useState<Result>();
@@ -71,7 +74,7 @@ export function Prototype() {
     }
   }
   async function submit() {
-    if (!prompt.trim() || busy) return;
+    if (!prompt.trim() || busy || !source.ready) return;
     setBusy(true);
     setResult(undefined);
     setError("");
@@ -79,14 +82,18 @@ export function Prototype() {
       const response = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: prompt.trim(), definition: app?.definition }),
+        body: JSON.stringify({
+          prompt: prompt.trim(),
+          definition: app?.definition,
+          ...source.request,
+        }),
       });
       if (!response.headers.get("content-type")?.includes("application/json"))
         throw Error("Start Forma with pnpm dev for local generation.");
       const data: Result = await response.json();
       if (!response.ok) throw Error(data.error ?? "Generation failed. Try again.");
       setResult(data);
-      update(() => openApp(JSON.parse(data.raw), app?.state, app?.checked));
+      update(() => openApp(data.definition ?? JSON.parse(data.raw), app?.state, app?.checked));
       setPrompt("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Generation failed. Try again.");
@@ -170,21 +177,21 @@ export function Prototype() {
               }}
             />
             <div className="toolbar">
-              <span role="status">
+              <span className="source">
                 <Cpu />
-                {busy
-                  ? "Generating locally…"
-                  : result
-                    ? result.model + " · " + (result.ms / 1000).toFixed(1) + "s"
-                    : "Local Ollama"}
+                {source.controls(busy)}
+                <span role="status">
+                  {busy ? "Generating…" : result ? (result.ms / 1000).toFixed(1) + "s" : null}
+                </span>
               </span>
               <button
-                disabled={!prompt.trim() || busy}
+                disabled={!prompt.trim() || busy || !source.ready}
                 aria-label={app ? "Apply changes" : "Build app"}
               >
                 {busy ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
               </button>
             </div>
+            {source.details(busy)}
           </form>
           {error && <p role="alert">{error}</p>}
           {!app && (
@@ -215,7 +222,7 @@ export function Prototype() {
             </div>
             {result && (
               <p>
-                {result.input} tokens in · {result.output} out · {result.ms} ms
+                {result.model} · {result.input} tokens in · {result.output} out · {result.ms} ms
               </p>
             )}
             {error && <p role="alert">{error}</p>}
