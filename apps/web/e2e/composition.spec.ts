@@ -1,0 +1,113 @@
+import { test, expect } from "@playwright/test";
+
+test("changing behaviour preserves live data across reloads and rejected edits", async ({
+  page,
+}) => {
+  const first = {
+    name: "Stitches",
+    state: { n: 0 },
+    view: [
+      ["text", "$n"],
+      ["button", "Knit", [["increment", "n", 1]]],
+    ],
+  };
+  const next = {
+    ...first,
+    view: [
+      ["text", "$n"],
+      ["button", "Knit two", [["increment", "n", 2]]],
+    ],
+  };
+  const responses = [
+    first,
+    next,
+    { ...next, state: { n: false }, view: [["checkbox", "Done", "n"]] },
+  ];
+  const requests: unknown[] = [];
+  await page.route("**/api/generate", (route) => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: {
+        model: "fixture",
+        raw: JSON.stringify(responses.shift()),
+        input: 88,
+        output: 35,
+        ms: 123,
+      },
+    });
+  });
+  await page.goto("/");
+  const prompt = page.getByLabel("Prompt");
+  const preview = page.locator("fieldset");
+  await prompt.fill("Count my stitches");
+  await prompt.press("Enter");
+  await preview.getByText("Knit").click();
+  await expect(preview.getByText("1", { exact: true })).toBeVisible();
+  await prompt.fill("Count by twos instead");
+  await prompt.press("Enter");
+  await preview.getByText("Knit two").click();
+  await expect(preview.getByText("3", { exact: true })).toBeVisible();
+  expect(requests).toEqual([
+    { prompt: "Count my stitches" },
+    { prompt: "Count by twos instead", definition: first },
+  ]);
+  await page.getByText("Inspector", { exact: true }).click();
+  await expect(page.locator("aside")).toContainText("35 out");
+  await page.getByLabel("Close inspector").click();
+  await prompt.fill("Change colour");
+  await prompt.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Cannot remove");
+  await expect(prompt).toHaveValue("Change colour");
+  await page.reload();
+  await preview.getByText("Knit two").click();
+  await expect(preview.getByText("5", { exact: true })).toBeVisible();
+  expect(requests).toHaveLength(3);
+});
+
+test("a list can be edited locally on a narrow screen and cleared explicitly", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.route("**/api/generate", (route) =>
+    route.fulfill({
+      json: {
+        model: "fixture",
+        raw: JSON.stringify({
+          name: "Queue",
+          state: { names: [], draft: "", show: true },
+          view: [
+            ["input", "Name", "draft"],
+            [
+              "button",
+              "Join",
+              [
+                ["append", "names", "$draft"],
+                ["set", "draft", ""],
+              ],
+            ],
+            ["checkbox", "Show queue", "show"],
+            [
+              "when",
+              "$show",
+              [["repeat", "names", [["button", "$item", [["remove", "names", "$index"]]]]]],
+            ],
+          ],
+        }),
+      },
+    }),
+  );
+  await page.goto("/");
+  await page.getByLabel("Prompt").fill("Build a queue");
+  await page.getByLabel("Build app").click();
+  await page.getByLabel("Name").fill("$10");
+  await page.getByText("Join").click();
+  await page.getByLabel("Show queue").uncheck();
+  await expect(page.getByText("$10")).toHaveCount(0);
+  await page.getByLabel("Show queue").check();
+  await page.getByText("$10").click();
+  await expect(page.getByText("$10")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  page.once("dialog", (d) => d.accept());
+  await page.getByText("New app").click();
+  await expect(page.getByLabel("Build app")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Build app")).toBeVisible();
+});
