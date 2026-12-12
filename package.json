@@ -1,0 +1,23 @@
+{
+  "name": "forma",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @forma/web dev",
+    "build": "pnpm typecheck && pnpm --filter @forma/web build",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint .",
+    "format": "oxfmt --write .",
+    "test": "vitest run --passWithNoTests",
+    "test:e2e": "pnpm --filter @forma/web test:e2e",
+    "check": "oxfmt --check . && pnpm lint && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@11.21.0"
+}
