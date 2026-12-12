@@ -4,7 +4,9 @@ All questions are open. The order below reflects the initial development priorit
 
 ## 1. Can the runtime support useful tools?
 
-Start in a desktop browser with typed requests standing in for speech. Use the [product examples](product.md) to test creation, everyday actions, changes to behaviour and recovery after a restart. Check that failed edits leave the last working version and its data intact.
+Start with a single application in a desktop browser and typed requests standing in for speech. Generate the interface and behaviour together from primitives. Use the [product examples](product.md) to test creation, everyday actions, changes to behaviour and recovery after a restart. Check that failed edits leave the last working version and its data intact.
+
+Try unrelated requests without adding templates or prompt-specific branches. Inspect the definition, live state and inference measurements. Defer the launcher home screen, Android, speech, external tools and arbitrary code execution.
 
 ## 2. Can a model create them quickly and reliably?
 
