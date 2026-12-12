@@ -111,3 +111,51 @@ test("a list can be edited locally on a narrow screen and cleared explicitly", a
   await page.reload();
   await expect(page.getByLabel("Build app")).toBeVisible();
 });
+
+test("a generated row checkbox keeps its selection when adding another item and reloading", async ({
+  page,
+}) => {
+  const definition = {
+    name: "Shopping List",
+    state: { items: [], draft: "" },
+    view: [
+      ["input", "Add Item", "draft"],
+      [
+        "button",
+        "Add",
+        [
+          ["append", "items", "$draft"],
+          ["set", "draft", ""],
+        ],
+      ],
+      [
+        "repeat",
+        "items",
+        [
+          [
+            "row",
+            [
+              ["text", "$item"],
+              ["checkbox", "Done", "$item"],
+            ],
+          ],
+        ],
+      ],
+    ],
+  };
+  await page.route("**/api/generate", (route) =>
+    route.fulfill({ json: { model: "fixture", raw: JSON.stringify(definition) } }),
+  );
+  await page.goto("/");
+  await page.getByLabel("Prompt").fill("shopping list\n");
+  await page.getByLabel("Build app").click();
+  for (const item of ["Milk", "Bread"]) {
+    await page.getByLabel("Add Item").fill(item);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    if (item === "Milk") await page.getByLabel("Done").check();
+  }
+  await page.reload();
+  await expect(page.getByText("Milk")).toBeVisible();
+  await expect(page.getByLabel("Done").first()).toBeChecked();
+  await expect(page.getByLabel("Done").last()).not.toBeChecked();
+});

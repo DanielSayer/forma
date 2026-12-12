@@ -18,7 +18,7 @@ const storage = "forma.prototype.v1";
 function restore() {
   try {
     const saved = JSON.parse(localStorage.getItem(storage) ?? "null");
-    return saved ? openApp(saved.definition, saved.state) : null;
+    return saved ? openApp(saved.definition, saved.state, saved.checked) : null;
   } catch {
     return null;
   }
@@ -79,14 +79,14 @@ export function Prototype() {
       const response = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, definition: app?.definition }),
+        body: JSON.stringify({ prompt: prompt.trim(), definition: app?.definition }),
       });
       if (!response.headers.get("content-type")?.includes("application/json"))
         throw Error("Start Forma with pnpm dev for local generation.");
       const data: Result = await response.json();
       if (!response.ok) throw Error(data.error ?? "Generation failed. Try again.");
       setResult(data);
-      update(() => openApp(JSON.parse(data.raw), app?.state));
+      update(() => openApp(JSON.parse(data.raw), app?.state, app?.checked));
       setPrompt("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Generation failed. Try again.");
@@ -223,6 +223,12 @@ export function Prototype() {
               <>
                 <h3>Live state</h3>
                 <pre>{JSON.stringify(app.state, null, 2)}</pre>
+                {Object.keys(app.checked).length > 0 && (
+                  <>
+                    <h3>Checked row indices</h3>
+                    <pre>{JSON.stringify(app.checked, null, 2)}</pre>
+                  </>
+                )}
                 <h3>Definition</h3>
                 <pre>{JSON.stringify(app.definition, null, 2)}</pre>
               </>

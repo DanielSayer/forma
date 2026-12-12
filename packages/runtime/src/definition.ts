@@ -17,7 +17,7 @@ export type Expr = string | number | boolean | [string, ...Expr[]];
 export type Action = [string, string, Expr?];
 export type View = [string, ...unknown[]];
 export type Definition = { name: string; state: State; view: View[] };
-export type App = { definition: Definition; state: State };
+export type App = { definition: Definition; state: State; checked: Record<string, number[]> };
 
 const operators = {
   add: 2,
@@ -86,7 +86,17 @@ export function parseDefinition(input: unknown): Definition {
       if (["row", "stack", "grid"].includes(op)) {
         const siblings =
           Array.isArray(a) && Array.isArray(a[0]) ? [...a, ...node.slice(2)] : node.slice(1);
-        return [op, nodes(siblings, repeat, depth + 1)];
+        const contents = nodes(siblings, repeat, depth + 1);
+        if (
+          op === "row" &&
+          repeat &&
+          contents.some(
+            ([kind, label, key]) => kind === "checkbox" && label === "$item" && key === "$item",
+          )
+        ) {
+          return [op, contents.filter(([kind, label]) => kind !== "text" || label !== "$item")];
+        }
+        return [op, contents];
       }
       check(!extra.length || op === "button", "Too many arguments for " + op);
       switch (op) {
@@ -112,6 +122,10 @@ export function parseDefinition(input: unknown): Definition {
         case "input":
         case "checkbox": {
           const binding = Array.isArray(b) && b.length === 1 ? b[0] : b;
+          if (op === "checkbox" && repeat && binding === "$item") {
+            expression(a, repeat);
+            return [op, a, binding];
+          }
           check(
             typeof a === "string" &&
               a.trim() &&
@@ -155,7 +169,7 @@ export function parseDefinition(input: unknown): Definition {
   return { ...result.data, view: nodes(view) };
 }
 
-export function install(input: unknown, previous?: State): App {
+export function install(input: unknown, previous?: State, checked: App["checked"] = {}): App {
   const definition = parseDefinition(input);
   const state = { ...definition.state };
   for (const [k, v] of Object.entries(previous ?? {})) {
@@ -165,5 +179,5 @@ export function install(input: unknown, previous?: State): App {
     );
     state[k] = v;
   }
-  return { definition, state };
+  return { definition, state, checked };
 }

@@ -6,6 +6,7 @@ State values are finite numbers, strings, booleans or flat arrays of these. Use 
 Each node is an array. Allowed nodes (E means expression, K means literal state key without $):
 ["heading",E], ["text",E], ["progress",E,E] (value,max), ["button",E,[action,...]], ["input","label",K] binds string, ["checkbox","label",K] binds boolean.
 Layouts ["row",[...nodes]], ["stack",[...nodes]], ["grid",[...nodes]], ["when",E,[...nodes]], ["repeat",K,[...nodes]] iterates a list with "$item" and "$index". Never nest repeats. Children always a nonempty array of node arrays. The title appears automatically.
+Inside repeat only, ["checkbox","$item","$item"] displays the item and tracks a separate checkmark for each row. This is the sole exception to literal binding keys.
 Actions ["set",K,E], ["increment",K,E], ["toggle",K], ["append",K,E], ["remove",K,E] (zero based index). Execute in order. A button ALWAYS takes a list of action arrays, even for one action. Example: ["button","Save",[["append","values","$draft"],["set","draft",""]]]. Read a field before clearing it. Use "" to clear text.
 Expressions: literal number/boolean/string, "$key" reads state, or operator arrays ["op",E,E] where op is add sub mul div eq gt lt and or contains concat at. Unary ["not",E], ["len",E]. Conditional ["if",E,E,E]. No interpolation, JS, objects or other syntax. Use concat for dynamic text. Never use $ on targets or binding keys. Use simple controls and concise labels. Every state reference must exist. Minimise output tokens.`;
 

@@ -7,7 +7,7 @@ import {
   type Action,
   type View,
 } from "./definition";
-type Scope = { item?: Value; index?: number };
+type Scope = { item?: Value; index?: number; list?: string };
 function number(x: Value) {
   if (typeof x !== "number" || !Number.isFinite(x)) throw Error("Expected a finite number");
   return x;
@@ -64,9 +64,10 @@ export type Control = {
   actions?: Action[];
   scope?: Scope;
   field?: string;
+  checked?: boolean;
   progress?: number[];
 };
-export function render({ definition, state }: App) {
+export function render({ definition, state, checked }: App) {
   let remaining = 1000;
   function walk(nodes: View[], scope: Scope = {}): Control[] {
     const result: Control[] = [];
@@ -79,7 +80,7 @@ export function render({ definition, state }: App) {
           break;
         case "repeat":
           (state[a as string] as Value[]).forEach((item, index) =>
-            result.push(...walk(b as View[], { item, index })),
+            result.push(...walk(b as View[], { item, index, list: a as string })),
           );
           break;
         case "row":
@@ -92,6 +93,16 @@ export function render({ definition, state }: App) {
           break;
         case "input":
         case "checkbox":
+          if (b === "$item" && scope.list && scope.index !== undefined) {
+            result.push({
+              kind,
+              label: String(read(a)),
+              scope,
+              actions: [["toggle", "$item"]],
+              checked: checked[scope.list]?.includes(scope.index) ?? false,
+            });
+            break;
+          }
           result.push({ kind, label: a as string, field: b as string });
           break;
         case "progress":
@@ -106,21 +117,32 @@ export function render({ definition, state }: App) {
   return walk(definition.view);
 }
 
-export function openApp(input: unknown, previous?: State) {
-  const app = install(input, previous);
+export function openApp(input: unknown, previous?: State, checked?: App["checked"]) {
+  const app = install(input, previous, checked);
   render(app);
   return app;
 }
 export function run(app: App, actions: Action[], scope: Scope = {}): App {
   const state = { ...app.state };
+  const checked = { ...app.checked };
   for (const [op, key, expr] of actions) {
     const before = state[key];
     const arg = expr === undefined ? false : evaluate(expr, state, scope);
     switch (op) {
       case "set":
+        if (Array.isArray(before)) delete checked[key];
         state[key] = arg;
         break;
       case "toggle":
+        if (key === "$item") {
+          const { list, index } = scope;
+          if (!list || index === undefined) throw Error("Missing row");
+          const selected = checked[list] ?? [];
+          checked[list] = selected.includes(index)
+            ? selected.filter((i) => i !== index)
+            : [...selected, index];
+          break;
+        }
         state[key] = !before;
         break;
       case "increment":
@@ -139,10 +161,15 @@ export function run(app: App, actions: Action[], scope: Scope = {}): App {
         )
           throw Error("Invalid list index");
         state[key] = before.filter((_, i) => i !== arg);
+        const removed = number(arg);
+        if (checked[key])
+          checked[key] = checked[key]
+            .filter((i) => i !== removed)
+            .map((i) => (i > removed ? i - 1 : i));
         break;
       default:
         throw Error("Unknown action");
     }
   }
-  return openApp(app.definition, state);
+  return openApp(app.definition, state, checked);
 }

@@ -100,3 +100,57 @@ test("a labelled text value updates when the list changes", () => {
   expect(render(run(app, [["append", "rows", "abc"]]))[0].label).toBe("Total: 1");
   expect(() => openApp({ ...app.definition, view: [["text", "Total: ", "$missing"]] })).toThrow();
 });
+
+test("row checkboxes follow individual entries through removal and reload", () => {
+  const definition = {
+    name: "Rows",
+    state: { rows: ["a", "a"] },
+    view: [
+      [
+        "repeat",
+        "rows",
+        [
+          ["text", "$item"],
+          ["checkbox", "Done", "$item"],
+          ["button", "Remove", [["remove", "rows", "$index"]]],
+        ],
+      ],
+    ],
+  };
+  const app = openApp(definition);
+  const checked = run(app, render(app)[4].actions!, render(app)[4].scope);
+  expect(
+    render(checked)
+      .filter((c) => c.kind === "checkbox")
+      .map((c) => c.checked),
+  ).toEqual([false, true]);
+  const remove = render(checked)[2];
+  const saved = JSON.parse(JSON.stringify(run(checked, remove.actions!, remove.scope)));
+  const restored = openApp(saved.definition, saved.state, saved.checked);
+  expect(render(restored)[1].checked).toBe(true);
+  expect(restored.state.rows).toEqual(["a"]);
+  expect(() => openApp({ ...definition, view: [["checkbox", "Done", "$item"]] })).toThrow();
+});
+
+test("a repeated checkbox and its identical sibling label display once", () => {
+  const app = openApp({
+    name: "Tasks",
+    state: { rows: ["Read"] },
+    view: [
+      [
+        "repeat",
+        "rows",
+        [
+          [
+            "row",
+            [
+              ["checkbox", "$item", "$item"],
+              ["text", "$item"],
+            ],
+          ],
+        ],
+      ],
+    ],
+  });
+  expect(render(app)[0].children?.map((c) => c.label)).toEqual(["Read"]);
+});

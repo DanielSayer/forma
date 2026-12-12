@@ -1,12 +1,26 @@
 import { openApp, render, run, type App, type Control } from "@forma/runtime";
 
 export function Preview({ app, update }: { app: App; update: (next: () => App) => void }) {
-  function control({ kind, label, children, field, actions, scope, progress }: Control, i: number) {
+  function control(
+    { kind, label, children, field, actions, scope, progress, checked }: Control,
+    i: number,
+  ) {
     if (children)
       return (
         <div className={kind} key={i}>
           {children.map(control)}
         </div>
+      );
+    if (actions && kind === "checkbox")
+      return (
+        <label key={i}>
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={() => update(() => run(app, actions, scope))}
+          />
+          {label}
+        </label>
       );
     if (actions)
       return (
@@ -17,7 +31,7 @@ export function Preview({ app, update }: { app: App; update: (next: () => App) =
     if (progress) return <progress key={i} value={progress[0]} max={progress[1]} />;
     if (field) {
       const change = (value: string | boolean) =>
-        update(() => openApp(app.definition, { ...app.state, [field]: value }));
+        update(() => openApp(app.definition, { ...app.state, [field]: value }, app.checked));
       return kind === "checkbox" ? (
         <label key={i}>
           <input
