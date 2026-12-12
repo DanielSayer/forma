@@ -90,3 +90,13 @@ test("binds a single wrapped input key without accepting an expression as a targ
   expect(render(openApp(input))[0].field).toBe("draft");
   expect(() => openApp({ ...input, view: [["input", "Value", ["draft", "other"]]] })).toThrow();
 });
+
+test("a labelled text value updates when the list changes", () => {
+  const app = openApp({
+    name: "Count",
+    state: { rows: [] },
+    view: [["text", "Total: ", ["len", "$rows"]]],
+  });
+  expect(render(run(app, [["append", "rows", "abc"]]))[0].label).toBe("Total: 1");
+  expect(() => openApp({ ...app.definition, view: [["text", "Total: ", "$missing"]] })).toThrow();
+});

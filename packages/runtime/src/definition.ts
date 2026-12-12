@@ -98,10 +98,16 @@ export function parseDefinition(input: unknown): Definition {
           return [op, a, nodes(b, repeat, depth + 1)];
         case "heading":
         case "text":
+          if (b !== undefined) {
+            const joined = ["concat", a, b];
+            expression(joined, repeat);
+            return [op, joined];
+          }
+          expression(a, repeat);
+          break;
         case "progress":
           expression(a, repeat);
-          if (op === "progress") expression(b, repeat);
-          else check(b === undefined, "Unexpected text argument");
+          expression(b, repeat);
           break;
         case "input":
         case "checkbox": {

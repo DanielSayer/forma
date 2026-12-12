@@ -57,6 +57,15 @@ export function generator(): Plugin {
               options: { temperature: 0, num_predict: 2048, num_ctx: 4096 },
               messages: [
                 { role: "system", content: instructions },
+                ...(definition
+                  ? [
+                      {
+                        role: "system",
+                        content:
+                          'When editing, reuse existing expressions. Derive dynamic counts with ["len","$values"] using the actual list key. For labelled counts use ["concat","Total: ",["len","$values"]]. Operators are never field references.',
+                      },
+                    ]
+                  : []),
                 { role: "user", content: JSON.stringify({ definition, request: prompt }) },
               ],
             }),
