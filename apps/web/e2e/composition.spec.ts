@@ -106,7 +106,7 @@ test("a list can be edited locally on a narrow screen and cleared explicitly", a
   await expect(page.getByText("$10")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   page.once("dialog", (d) => d.accept());
-  await page.getByText("New app").click();
+  await page.getByRole("button", { name: "New app" }).click();
   await expect(page.getByLabel("Build app")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Build app")).toBeVisible();
@@ -158,4 +158,50 @@ test("a generated row checkbox keeps its selection when adding another item and 
   await expect(page.getByText("Milk")).toBeVisible();
   await expect(page.getByLabel("Done").first()).toBeChecked();
   await expect(page.getByLabel("Done").last()).not.toBeChecked();
+});
+
+test("focus mode retains edits and local entries while progress follows checked rows", async ({
+  page,
+}) => {
+  const definition = {
+    name: "Tasks",
+    state: { items: [], draft: "" },
+    view: [
+      [
+        "row",
+        [
+          ["input", "Task", "draft"],
+          [
+            "button",
+            "Add",
+            [
+              ["append", "items", "$draft"],
+              ["set", "draft", ""],
+            ],
+          ],
+        ],
+      ],
+      ["repeat", "items", [["row", [["checkbox", "$item", "$item"]]]]],
+    ],
+  };
+  await page.route("**/api/generate", (r) =>
+    r.fulfill({ json: { raw: JSON.stringify(definition), ms: 200 } }),
+  );
+  await page.goto("/");
+  const prompt = page.getByLabel("Prompt");
+  await prompt.fill("Something to do");
+  await prompt.press("Enter");
+  const entry = page.getByPlaceholder("Task");
+  await entry.fill("Read");
+  await entry.press("Enter");
+  await expect(entry).toHaveValue("");
+  await prompt.fill("Add reminders");
+  await page.getByRole("button", { name: "Focus on app" }).click();
+  await expect(prompt).not.toBeVisible();
+  await page.getByLabel("Read").check();
+  await expect(page.getByText("1 of 1 completed")).toBeVisible();
+  await page.getByRole("button", { name: "Exit focus mode" }).click();
+  await expect(prompt).toHaveValue("Add reminders");
+  await page.reload();
+  await expect(page.getByLabel("Read")).toBeChecked();
 });

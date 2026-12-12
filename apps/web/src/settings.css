@@ -1,0 +1,64 @@
+[data-slot="sheet-overlay"] {
+  background: #19193536;
+  backdrop-filter: blur(3px);
+}
+aside {
+  padding: 22px 24px 48px;
+  overflow: auto;
+  color: #555870;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+aside h3,
+.settings label {
+  display: block;
+  color: #191934;
+  font-weight: 600;
+}
+aside h3 {
+  margin: 24px 0 8px;
+}
+aside pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  background: #f5f6fb;
+  padding: 15px;
+  border-radius: 14px;
+  line-height: 1.65;
+  color: #3a387e;
+}
+.settings {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.settings select,
+.settings button {
+  height: 44px;
+}
+.settings select {
+  display: block;
+  margin-top: 8px;
+  padding: 0 10px;
+  background: white;
+  border: 1px solid #dddfea;
+  border-radius: 11px;
+  font-weight: 480;
+  width: 100%;
+}
+.account {
+  padding: 16px;
+  border-radius: 14px;
+  background: #f6f6fc;
+}
+.account i {
+  margin-right: 6px;
+}
+.account a {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #4631cc;
+}

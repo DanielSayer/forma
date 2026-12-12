@@ -6,7 +6,7 @@ The goal is to turn an ordinary Android tablet or phone into a home screen peopl
 
 ## Run the prototype
 
-Use Node.js 26 and pnpm 11.21.0. Choose a provider below the prompt before generating.
+Use Node.js 26 and pnpm 11.21.0. Select the provider or model name in the header to open **AI settings**.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -19,7 +19,7 @@ One app is saved in local storage per browser origin. **New app** asks before de
 
 ### Providers
 
-- **Local Ollama** is the default on page load. Start [Ollama](https://ollama.com/) with `gpt-oss:20b` installed, or set `FORMA_MODEL` to another installed model.
+- **Local Ollama** is the default in a fresh tab. Reloading a tab with an active ChatGPT selection restores its session and model. The separately billed API must be selected explicitly. Start [Ollama](https://ollama.com/) with `gpt-oss:20b` installed, or set `FORMA_MODEL` to another installed model.
 - **ChatGPT plan** opens [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source). Select **Continue with ChatGPT**, grant plan usage if eligible, return to Forma and choose a listed model. The prototype supports one account per local installation. Disconnect clears the local session. Expiry or restarting Vite requires signing in again.
 - **OpenAI API** uses separate API billing. Put `OPENAI_API_KEY` in the ignored `apps/web/.env.local` and restart Vite. Set `FORMA_OPENAI_MODEL` there to override `gpt-5.4-mini`. Choose a model that supports structured outputs. Never prefix the key with `VITE_`.
 

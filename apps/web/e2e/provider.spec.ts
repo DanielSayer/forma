@@ -21,11 +21,15 @@ test("ChatGPT requires a connected session and never falls back to API billing",
   baseURL,
 }) => {
   await page.goto("/");
+  await page.getByLabel("Prompt").fill("A rainy day counter");
+  await page.getByRole("button", { name: /AI settings/ }).click();
   const providers = page.getByLabel("AI provider");
   await expect(providers).toHaveValue("ollama");
-  await page.getByLabel("Prompt").fill("A rainy day counter");
+
   await providers.selectOption("chatgpt");
+  await page.keyboard.press("Escape");
   await expect(page.getByLabel("Build app")).toBeDisabled();
+  await page.getByRole("button", { name: /AI settings/ }).click();
   await expect(page.getByRole("button", { name: "Continue with ChatGPT" })).toBeVisible();
   const response = await request.post("/api/generate", {
     headers: { Origin: baseURL! },
@@ -34,7 +38,8 @@ test("ChatGPT requires a connected session and never falls back to API billing",
   expect(response.ok()).toBe(false);
   expect((await response.json()).error).toContain("Reconnect");
   await providers.selectOption("openai");
-  await expect(page.getByText(/API usage is billed separately/)).toBeVisible();
+  await expect(page.getByRole("dialog").getByText(/API usage is billed separately/)).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByLabel("Prompt")).toHaveValue("A rainy day counter");
 });
 
@@ -62,11 +67,37 @@ test("OpenAI preview uses the compiled definition while preserving raw output in
     });
   });
   await page.goto("/");
+  await page.getByRole("button", { name: /AI settings/ }).click();
   await page.getByLabel("AI provider").selectOption("openai");
+  await page.keyboard.press("Escape");
   await page.getByLabel("Prompt").fill("A timer");
   await page.getByLabel("Build app").click();
   await page.getByRole("button", { name: "Tick" }).click();
   await expect(page.locator("fieldset")).toContainText("1");
   await page.getByRole("button", { name: "Inspector" }).click();
   await expect(page.locator("aside")).toContainText("Raw output");
+});
+
+test("a connected model stays selected after reload without displaying the account in the workspace", async ({
+  page,
+}) => {
+  await page.addInitScript(() => sessionStorage.setItem("forma.session", "test"));
+  await page.route("**/api/session", (r) =>
+    r.fulfill({
+      json: {
+        account: "person@example.org",
+        models: [
+          { id: "one", name: "First" },
+          { id: "two", name: "Second" },
+        ],
+      },
+    }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "AI settings, First" }).click();
+  await expect(page.getByText("person@example.org")).toBeVisible();
+  await page.getByLabel("ChatGPT model").selectOption("two");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "AI settings, Second" })).toBeVisible();
+  await expect(page.getByText("person@example.org")).not.toBeVisible();
 });

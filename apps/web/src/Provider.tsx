@@ -1,3 +1,6 @@
+import { ChevronDown, Cpu, Cloud, ExternalLink } from "lucide-react";
+import { Panel } from "./Panel";
+import { Button } from "./ui/button";
 import { useEffect, useState } from "react";
 
 type Choice = { id: string; name: string };
@@ -13,7 +16,11 @@ async function post(path: string, session?: string) {
   return response.json();
 }
 export function useProvider() {
-  const [provider, setProvider] = useState<Source>("ollama");
+  const [provider, setProvider] = useState<Source>(() =>
+    sessionStorage.getItem("forma.session") && sessionStorage.getItem("forma.local") !== "true"
+      ? "chatgpt"
+      : "ollama",
+  );
   const [session, setSession] = useState(() => sessionStorage.getItem("forma.session") ?? "");
   const [status, setStatus] = useState<Status>({});
   const [model, setModel] = useState("");
@@ -27,7 +34,12 @@ export function useProvider() {
         if (closed) return;
         setStatus(data);
         if (data.pending) timer = window.setTimeout(refresh, 1200);
-        else setModel(data.models?.[0]?.id ?? "");
+        else
+          setModel(
+            data.models?.find((m) => m.id === sessionStorage.getItem("forma.model"))?.id ??
+              data.models?.[0]?.id ??
+              "",
+          );
       } catch {
         if (!closed) setStatus({ error: "Could not check your ChatGPT session." });
       }
@@ -78,67 +90,101 @@ export function useProvider() {
         ? { provider }
         : { provider, session, model };
   function controls(busy: boolean) {
+    const active = status.models?.find((m) => m.id === model);
+    const title =
+      provider === "ollama"
+        ? "Local Ollama"
+        : provider === "openai"
+          ? "OpenAI API"
+          : (active?.name ?? "ChatGPT plan");
     return (
-      <select
-        aria-label="AI provider"
-        disabled={busy}
-        value={provider}
-        onChange={(e) => setProvider(e.target.value as Source)}
+      <Panel
+        title="AI settings"
+        trigger={
+          <Button
+            variant="ghost"
+            disabled={busy}
+            className="source"
+            aria-label={"AI settings, " + title}
+          >
+            {provider === "ollama" ? <Cpu /> : <Cloud />}
+            <span className="truncate">{title}</span>
+            {provider === "chatgpt" && ready && <i aria-label="Connected" className="connected" />}
+            <ChevronDown className="size-3.5" />
+          </Button>
+        }
       >
-        <option value="ollama">Local Ollama</option>
-        <option value="chatgpt">ChatGPT plan</option>
-        <option value="openai">OpenAI API</option>
-      </select>
+        <div className="settings">
+          <label>
+            AI provider
+            <select
+              disabled={busy}
+              value={provider}
+              onChange={(e) => {
+                const next = e.target.value as Source;
+                sessionStorage.setItem("forma.local", String(next !== "chatgpt"));
+                setProvider(next);
+              }}
+            >
+              <option value="ollama">Local Ollama</option>
+              <option value="chatgpt">ChatGPT plan</option>
+              <option value="openai">OpenAI API</option>
+            </select>
+          </label>
+          <p>
+            {provider === "ollama"
+              ? "Prompts and app definitions stay on this device."
+              : "Prompts and app definitions go to OpenAI. " +
+                (provider === "openai"
+                  ? "API usage is billed separately."
+                  : "Requests use your ChatGPT plan.")}
+          </p>
+          {provider === "chatgpt" && (
+            <>
+              {status.error && <p role="alert">{status.error}</p>}
+              {status.account ? (
+                <>
+                  <label>
+                    ChatGPT model
+                    <select
+                      disabled={busy}
+                      value={model}
+                      onChange={(e) => {
+                        setModel(e.target.value);
+                        sessionStorage.setItem("forma.model", e.target.value);
+                      }}
+                    >
+                      {status.models?.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="account">
+                    <span>
+                      <i className="connected" /> {status.account}
+                    </span>
+                    <a href="https://chatgpt.com/#settings/Usage" target="_blank" rel="noreferrer">
+                      Manage usage <ExternalLink size={14} />
+                    </a>
+                  </div>
+                </>
+              ) : status.pending ? (
+                <span>Waiting for ChatGPT…</span>
+              ) : (
+                <Button onClick={connect}>Continue with ChatGPT</Button>
+              )}
+              {session && (
+                <Button variant="outline" disabled={busy} onClick={disconnect}>
+                  {status.pending ? "Cancel" : "Disconnect"}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </Panel>
     );
   }
-  function details(busy: boolean) {
-    if (provider === "ollama") return null;
-    return (
-      <div className="provider">
-        <p>
-          Prompts and app definitions go to OpenAI.{" "}
-          {provider === "openai"
-            ? "API usage is billed separately."
-            : "Requests use your ChatGPT plan."}
-        </p>
-        {provider === "chatgpt" && (
-          <>
-            {status.error && <p role="alert">{status.error}</p>}
-            {status.account ? (
-              <>
-                <span>{status.account}</span>
-                <select
-                  aria-label="ChatGPT model"
-                  disabled={busy}
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                >
-                  {status.models?.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-                <a href="https://chatgpt.com/#settings/Usage" target="_blank" rel="noreferrer">
-                  Manage usage
-                </a>
-              </>
-            ) : status.pending ? (
-              <span>Waiting for ChatGPT…</span>
-            ) : (
-              <button type="button" onClick={connect}>
-                Continue with ChatGPT
-              </button>
-            )}
-            {session && (
-              <button type="button" disabled={busy} onClick={disconnect}>
-                {status.pending ? "Cancel" : "Disconnect"}
-              </button>
-            )}
-          </>
-        )}
-      </div>
-    );
-  }
-  return { controls, details, request, ready, provider };
+  return { controls, request, ready, provider };
 }

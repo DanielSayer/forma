@@ -1,0 +1,253 @@
+.preview {
+  --pad: clamp(20px, 4vw, 38px);
+  background: white;
+  border-radius: 26px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  box-shadow:
+    0 20px 60px -30px #31277136,
+    0 3px 8px #14236006,
+    0 0 0 1px #43438e13;
+}
+fieldset {
+  min-width: 0;
+}
+.editing fieldset {
+  margin-bottom: 22px;
+}
+.cover {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+  min-height: 162px;
+  padding: 28px var(--pad);
+  background: #efefff;
+}
+.landscape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.cover h2 {
+  font-size: clamp(28px, 4vw, 36px);
+  font-weight: 650;
+  letter-spacing: -0.052em;
+  line-height: 1.15;
+  max-width: 62%;
+  text-wrap: balance;
+}
+.summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: #4c506d;
+  font-size: 13px;
+  margin-top: 15px;
+  font-weight: 500;
+}
+progress {
+  appearance: none;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 10px;
+  width: 100%;
+  background: #dfdff1;
+  accent-color: #604ded;
+}
+progress::-webkit-progress-bar {
+  background: #dfdff1;
+}
+progress::-webkit-progress-value {
+  background: #604ded;
+  border-radius: 10px;
+  transition: width 0.2s;
+}
+.summary progress {
+  width: 88px;
+  height: 6px;
+  background: #d2d1eb;
+}
+.summary progress::-webkit-progress-bar {
+  background: #d2d1eb;
+}
+.cover .expand {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  background: #ffffffab;
+  border: 1px solid #ffffff8c;
+  color: #30365d;
+  backdrop-filter: blur(10px);
+}
+.cover .expand:hover {
+  background: white;
+}
+.contents-area {
+  padding: 28px var(--pad) 30px;
+}
+.stack,
+.row,
+.grid {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+}
+.stack {
+  flex-direction: column;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+}
+.row {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.row > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.preview h3 {
+  font-size: 21px;
+  font-weight: 620;
+  letter-spacing: -0.035em;
+}
+.preview p {
+  font-size: 17px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.contents-area button[data-slot] {
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+  line-height: 1.3;
+  padding: 12px 20px;
+  flex: 0 1 auto;
+}
+.contents-area button[data-slot]:hover {
+  background: #4735cf;
+}
+.entry {
+  flex-wrap: nowrap;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.entry-field {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+.entry-field input {
+  width: 100%;
+  height: 46px;
+  border: 1px solid #dcdfea;
+  box-shadow: 0 1px 3px #1d175008;
+  border-radius: 12px;
+  padding: 0 15px;
+  font-size: 16px;
+}
+.entry-field input:focus {
+  outline: 3px solid #5f4dd91c;
+  border-color: #9183ef;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  position: relative;
+  min-height: 48px;
+  cursor: pointer;
+  font-weight: 480;
+  letter-spacing: -0.02em;
+}
+.check input {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border: 1.6px solid #bcc0d2;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.check:hover input {
+  border-color: #6252d9;
+}
+.check input:checked {
+  background: #5947e7;
+  border-color: #5947e7;
+}
+.check svg {
+  position: absolute;
+  left: 4px;
+  width: 14px;
+  stroke-width: 3;
+  color: white;
+  pointer-events: none;
+  display: none;
+}
+.check input:checked + svg {
+  display: block;
+}
+.check input:checked ~ span {
+  color: #797d92;
+  text-decoration: line-through;
+}
+.stack > :is(.check, .row:has(> .check)) + :is(.check, .row:has(> .check)) {
+  margin-top: -12px;
+  border-top: 1px solid #eeeff5;
+}
+.row:has(.check) p {
+  flex: 2;
+}
+.row:has(.check) .check:not(:only-child) {
+  flex: 0 1 auto;
+}
+.row .check:only-child,
+.stack > .check {
+  min-height: 54px;
+}
+@media (max-width: 620px) {
+  .preview {
+    --pad: 18px;
+    border-radius: 21px;
+  }
+  .cover {
+    min-height: 134px;
+  }
+  .landscape {
+    width: 135%;
+    left: -35%;
+    mask-image: linear-gradient(to right, transparent 46%, black 86%);
+  }
+  .cover h2 {
+    max-width: 77%;
+  }
+  .cover .expand {
+    top: 12px;
+    right: 12px;
+  }
+  .summary {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 7px;
+    margin-top: 8px;
+  }
+  .contents-area {
+    padding-block: 19px;
+  }
+  .contents-area button[data-slot] {
+    padding: 12px 14px;
+  }
+  .row:not(.entry) > * {
+    flex-basis: auto;
+  }
+  .row .check:only-child {
+    flex: 1;
+  }
+}
