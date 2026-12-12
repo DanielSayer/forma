@@ -23,7 +23,9 @@ When a request fails, identify a missing capability that would help multiple unr
 
 ## Browser prototype
 
-The browser sends the request and, for edits, the previous definition to a local Vite endpoint. The endpoint asks Ollama for one JSON object with a name, initial state and a tree of view tuples. The model does not see live field values. Each edit returns the full definition for now.
+The browser sends the request and, for edits, the previous definition to a local Vite endpoint. Ollama generates a JSON object with a name, initial state and a tree of view tuples. OpenAI uses a strict recursive schema with named properties and an array of state entries. The server converts the structured response into the same tuples, rejecting duplicate state keys. Both providers receive the definition without separate live field values. Each edit returns the full definition for now.
+
+The ChatGPT plan and API key paths share a streaming Responses API client. Only a completed response can supply a definition. The browser still validates bindings, expressions and compatibility with existing state before saving. Schema constraints alone cannot establish correct behaviour. The inspector preserves the model output separately from the compiled definition.
 
 The runtime checks the structure, field references and supported operations, then evaluates the visible view before accepting the result. Existing state keys must remain present with compatible types. Their current values take precedence over generated defaults. Adding a field is supported. Renaming fields, migrating data and changing live values by prompt are outside this experiment.
 

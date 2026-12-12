@@ -27,6 +27,8 @@ Keep a set of unfamiliar requests separate from the examples used to design the 
 
 Verify official authentication and eligible inference on the intended device and distribution model. Test a real generation request, usage limits and revocation. Decide how account permissions should work on a shared device. Keep provider choice independent of the runtime.
 
+The browser prototype includes a local OAuth callback test with a signed fixture and simulated token, key and model endpoints. The Responses tests simulate upstream events. Live account eligibility, structured output acceptance and generation speed remain unverified. For a first run, connect a plan, generate a list, add an entry, request a count and check the entry survives. Record model, latency, tokens and any rejected definitions. Disconnect and verify that new plan requests require sign-in while existing controls still work.
+
 ## 5. Which integrations add value?
 
 First check whether people return to the tools they created and modify them over time. Use those observations to choose the first external integration. Home Assistant is a candidate if recurring requests involve connected devices.

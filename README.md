@@ -1,12 +1,12 @@
 # Forma
 
-Forma is a browser prototype for a voice-first Android launcher. Describe a tool in text and a local model composes an interactive app from general-purpose primitives. The example prompts only fill the text box. There are no predefined applications.
+Forma is a browser prototype for a voice-first Android launcher. Describe a tool in text and the selected model composes an interactive app from general-purpose primitives. The example prompts only fill the text box. There are no predefined applications.
 
 The goal is to turn an ordinary Android tablet or phone into a home screen people can change by talking to it. They can describe a tool they need, use it by voice or touch, and change how it works later without losing their data.
 
 ## Run the prototype
 
-Use Node.js 26, pnpm 11.21.0 and a running local [Ollama](https://ollama.com/) installation. The default model is `gpt-oss:20b`. Check `ollama list` first. If missing, `ollama pull gpt-oss:20b` downloads roughly 13 GB. To try another installed chat model, set `FORMA_MODEL` in the shell before starting Vite.
+Use Node.js 26 and pnpm 11.21.0. Choose a provider below the prompt before generating.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -15,7 +15,15 @@ pnpm dev
 
 Open the local URL printed by Vite. Enter submits a request and Shift+Enter inserts a line break. Interact with the generated controls, then describe a change. **Inspector** shows live state, the accepted definition, raw model output, token counts and model request time. The first request may take over a minute to load the model.
 
-One app is saved in local storage per browser origin. **New app** asks before deleting it. Generation uses the local Vite development server and is unavailable in the static build. No API key or ChatGPT sign-in is required.
+One app is saved in local storage per browser origin. **New app** asks before deleting it. Generation uses the local Vite development server and is unavailable in the static build.
+
+### Providers
+
+- **Local Ollama** is the default on page load. Start [Ollama](https://ollama.com/) with `gpt-oss:20b` installed, or set `FORMA_MODEL` to another installed model.
+- **ChatGPT plan** opens [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source). Select **Continue with ChatGPT**, grant plan usage if eligible, return to Forma and choose a listed model. The prototype supports one account per local installation. Disconnect clears the local session. Expiry or restarting Vite requires signing in again.
+- **OpenAI API** uses separate API billing. Put `OPENAI_API_KEY` in the ignored `apps/web/.env.local` and restart Vite. Set `FORMA_OPENAI_MODEL` there to override `gpt-5.4-mini`. Choose a model that supports structured outputs. Never prefix the key with `VITE_`.
+
+Both OpenAI options send the prompt and, for edits, the current app definition to OpenAI. Definitions can include personal information and initial values. Live state is kept separately. Forma never switches to a paid API request on failure. OAuth tokens stay in server memory. The local registration file at `~/.forma/registration.json` stores the host ID, issued client ID and account subject. Use this single-user development server only on a trusted machine.
 
 ## Development
 
