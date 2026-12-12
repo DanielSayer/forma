@@ -21,6 +21,14 @@ The model builds each application from general-purpose primitives. There is no c
 
 When a request fails, identify a missing capability that would help multiple unrelated applications. For example, a timer could use an interval event and a time expression. Keep generated code execution out of the prototype. Any future sandbox requires a separate design.
 
+## Browser prototype
+
+The browser sends the request and, for edits, the previous definition to a local Vite endpoint. The endpoint asks Ollama for one JSON object with a name, initial state and a tree of view tuples. The model does not see live field values. Each edit returns the full definition for now.
+
+The runtime checks the structure, field references and supported operations, then evaluates the visible view before accepting the result. Existing state keys must remain present with compatible types. Their current values take precedence over generated defaults. Adding a field is supported. Renaming fields, migrating data and changing live values by prompt are outside this experiment.
+
+React renders the evaluated controls. Buttons execute ordered actions against a copy of the state. Inputs and checkboxes update their bound fields. The browser saves a single definition and its live state together in local storage. The interpreter supports flat lists of scalar values, one level of repetition, conditional visibility and simple expressions. Validation cannot guarantee the generated behaviour matches the request.
+
 ## Agreed stack
 
 | Area | Direction |

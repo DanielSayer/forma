@@ -1,6 +1,6 @@
 # Validation plan
 
-All questions are open. The order below reflects the initial development priorities.
+The order below reflects the initial development priorities. The [first browser run](#first-browser-run) establishes feasibility for one workflow. Reliability across unfamiliar requests remains open.
 
 ## 1. Can the runtime support useful tools?
 
@@ -30,3 +30,16 @@ Verify official authentication and eligible inference on the intended device and
 ## 5. Which integrations add value?
 
 First check whether people return to the tools they created and modify them over time. Use those observations to choose the first external integration. Home Assistant is a candidate if recurring requests involve connected devices.
+
+## First browser run
+
+On 12 December 2026, the `prototype/composition` branch used local Ollama with `gpt-oss:20b`, a 4096-token context and low reasoning effort on a Windows PC with an RTX 3060 Ti. Ollama split execution across CPU and GPU. Times measure the server request to Ollama, excluding browser rendering.
+
+1. Asked for a packing list with a text input and per-item removal. The warm model took 6.67 seconds with 528 input and 144 output tokens.
+2. Added “Socks” and reloaded. The item survived.
+3. Asked “Show how many items are on the list.” The warm model took 7.14 seconds with 657 input and 156 output tokens. The item survived and the total was one.
+4. Removed the item. The total changed to zero locally.
+
+The five-second goal remains unmet. An earlier cold water tracker request took 109 seconds including startup. The warm result followed several iterations on the prompt and parser. It is not a first-attempt success rate. Earlier generations included ambiguous grouping, wrapped input bindings and a reference to an undefined field. The runtime accepts equivalent tuple groupings and rejects unknown fields. A failed edit left the previous app and item intact.
+
+Next, freeze the instructions and evaluate unfamiliar requests across repeated runs. Measure time to usable controls and compare full-definition edits with smaller patches.
