@@ -1,3 +1,4 @@
+import { sessionStore } from "./session-store.ts";
 import { createServer } from "node:http";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -60,6 +61,7 @@ async function exchange(
     .object({
       id_token: z.string(),
       access_token: z.string(),
+      refresh_token: z.string().optional(),
       scope: z.string(),
       expires_in: z.number(),
     })
@@ -86,6 +88,8 @@ async function exchange(
   if (!choices.length) throw new ProviderError("No models are available on this plan.");
   return {
     subject: payload.sub,
+    client,
+    refresh: token.refresh_token,
     access: token.access_token,
     expires: Date.now() + token.expires_in * 1000,
     account: typeof payload.email === "string" ? payload.email : "Connected",
@@ -94,14 +98,14 @@ async function exchange(
 }
 
 export function chatSession(directory = join(homedir(), ".forma")) {
-  let current: Awaited<ReturnType<typeof exchange>> | undefined;
+  const store = sessionStore(directory);
   let owner = "";
   let failure = "";
   let pending = false;
   let cancel = () => {};
   function disconnect() {
     cancel();
-    current = undefined;
+
     owner = "";
     pending = false;
     failure = "";
@@ -149,7 +153,7 @@ export function chatSession(directory = join(homedir(), ".forma")) {
         if (owner !== id) throw Error();
         await save(directory, { host: reg.host, client, subject: session.subject });
         if (owner !== id) throw Error();
-        current = session;
+        await store.save(id, session);
         res.end("ChatGPT connected. Close this tab and return to Forma.");
       } catch (e) {
         if (owner === id)
@@ -195,27 +199,35 @@ export function chatSession(directory = join(homedir(), ".forma")) {
     if (!reg.client) query.set("agent_name_hint", "Forma");
     return { session: id, url: issuer + "/api/accounts/authorize?" + query };
   }
-  function status(id: string) {
-    if (!owner || owner !== id) return { error: "Reconnect ChatGPT to continue." };
-    if (current && current.expires <= Date.now()) {
-      disconnect();
-      return { error: "ChatGPT access expired. Reconnect to continue." };
+  async function status(id: string) {
+    if (owner === id && (pending || failure)) return { pending, error: failure };
+    try {
+      const saved = await store.load(id);
+      if (!saved) return { error: "Reconnect ChatGPT to continue." };
+      return { account: saved.account, models: saved.choices };
+    } catch {
+      return {
+        error:
+          "Could not restore ChatGPT. Check your connection and system keyring, then try again.",
+        retry: true,
+      };
     }
-    return { pending, error: failure, account: current?.account, models: current?.choices };
   }
-  function access(id: string, model: string) {
-    const { error } = status(id);
-    if (error || !current || !current.choices.some((m) => m.id === model))
-      throw new ProviderError(error || "Choose an available ChatGPT model.");
-    return current.access;
+  async function access(id: string, model: string) {
+    const saved = await store.load(id);
+    if (!saved) throw new ProviderError("Reconnect ChatGPT to continue.");
+    if (!saved.choices.some((m) => m.id === model))
+      throw new ProviderError("Choose an available ChatGPT model.");
+    return saved.access;
   }
   return {
     start,
     status,
     access,
     disconnect,
-    signOut(id: string) {
+    async signOut(id: string) {
       if (owner === id) disconnect();
+      return store.signOut(id);
     },
   };
 }

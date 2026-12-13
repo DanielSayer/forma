@@ -61,11 +61,10 @@ export function generator(): Plugin {
               res.end(JSON.stringify(await chat.start()));
               return;
             case "/session":
-              res.end(JSON.stringify(chat.status(session)));
+              res.end(JSON.stringify(await chat.status(session)));
               return;
             case "/disconnect":
-              chat.signOut(session);
-              res.end("{}");
+              res.end(JSON.stringify(await chat.signOut(session)));
               return;
             case "/generate":
               break;
@@ -79,7 +78,7 @@ export function generator(): Plugin {
           }
           if (provider === "openai" || provider === "chatgpt") {
             const key =
-              provider === "chatgpt" ? chat.access(session, selection) : env.OPENAI_API_KEY;
+              provider === "chatgpt" ? await chat.access(session, selection) : env.OPENAI_API_KEY;
             if (!key)
               throw new ProviderError(
                 "Set OPENAI_API_KEY in apps/web/.env.local and restart pnpm dev to use the separately billed API.",
