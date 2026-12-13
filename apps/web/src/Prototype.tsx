@@ -94,7 +94,10 @@ export function Prototype() {
       if (!response.headers.get("content-type")?.includes("application/json"))
         throw Error("Start Forma with pnpm dev for local generation.");
       const data: Result = await response.json();
-      if (!response.ok) throw Error(data.error ?? "Generation failed. Try again.");
+      if (!response.ok) {
+        if (source.provider === "chatgpt") source.retry();
+        throw Error(data.error ?? "Generation failed. Try again.");
+      }
       setResult(data);
       update(() => openApp(data.definition ?? JSON.parse(data.raw), app?.state, app?.checked));
       setPrompt("");

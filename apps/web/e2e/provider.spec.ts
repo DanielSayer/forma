@@ -81,7 +81,7 @@ test("OpenAI preview uses the compiled definition while preserving raw output in
 test("a connected model stays selected after reload without displaying the account in the workspace", async ({
   page,
 }) => {
-  await page.addInitScript(() => sessionStorage.setItem("forma.session", "test"));
+  await page.addInitScript(() => localStorage.setItem("forma.session", "test"));
   await page.route("**/api/session", (r) =>
     r.fulfill({
       json: {
@@ -100,4 +100,25 @@ test("a connected model stays selected after reload without displaying the accou
   await page.reload();
   await expect(page.getByRole("button", { name: "AI settings, Second" })).toBeVisible();
   await expect(page.getByText("person@example.org")).not.toBeVisible();
+});
+
+test("a new tab restores the connection and disconnect removes it across tabs", async ({
+  page,
+  context,
+}) => {
+  await context.route("**/api/session", (r) =>
+    r.fulfill({ json: { account: "demo", models: [{ id: "one", name: "First" }] } }),
+  );
+  await context.route("**/api/disconnect", (r) => r.fulfill({ json: {} }));
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("forma.session", "local-test-handle"));
+  await page.reload();
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await expect(other.getByRole("button", { name: "AI settings, First" })).toBeVisible();
+  await page.getByRole("button", { name: "AI settings, First" }).click();
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  await expect(other.getByRole("button", { name: "AI settings, ChatGPT plan" })).toBeVisible();
+  await other.reload();
+  await expect(other.getByRole("button", { name: "AI settings, Local Ollama" })).toBeVisible();
 });

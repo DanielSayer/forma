@@ -4,7 +4,13 @@ import { Button } from "./ui/button";
 import { useEffect, useState } from "react";
 
 type Choice = { id: string; name: string };
-type Status = { pending?: boolean; account?: string; models?: Choice[]; error?: string };
+type Status = {
+  retry?: boolean;
+  pending?: boolean;
+  account?: string;
+  models?: Choice[];
+  error?: string;
+};
 type Source = "ollama" | "openai" | "chatgpt";
 async function post(path: string, session?: string) {
   const response = await fetch("/api/" + path, {
@@ -17,12 +23,14 @@ async function post(path: string, session?: string) {
 }
 export function useProvider() {
   const [provider, setProvider] = useState<Source>(() =>
-    sessionStorage.getItem("forma.session") && sessionStorage.getItem("forma.local") !== "true"
+    localStorage.getItem("forma.session") && localStorage.getItem("forma.local") !== "true"
       ? "chatgpt"
       : "ollama",
   );
-  const [session, setSession] = useState(() => sessionStorage.getItem("forma.session") ?? "");
+  const [session, setSession] = useState(() => localStorage.getItem("forma.session") ?? "");
   const [status, setStatus] = useState<Status>({});
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => setAttempt((n) => n + 1);
   const [model, setModel] = useState("");
   useEffect(() => {
     if (!session) return;
@@ -36,12 +44,12 @@ export function useProvider() {
         if (data.pending) timer = window.setTimeout(refresh, 1200);
         else
           setModel(
-            data.models?.find((m) => m.id === sessionStorage.getItem("forma.model"))?.id ??
+            data.models?.find((m) => m.id === localStorage.getItem("forma.model"))?.id ??
               data.models?.[0]?.id ??
               "",
           );
       } catch {
-        if (!closed) setStatus({ error: "Could not check your ChatGPT session." });
+        if (!closed) setStatus({ error: "Could not check your ChatGPT session.", retry: true });
       }
     }
     void refresh();
@@ -49,7 +57,17 @@ export function useProvider() {
       closed = true;
       clearTimeout(timer);
     };
-  }, [session]);
+  }, [session, attempt]);
+  useEffect(() => {
+    function sync(e: StorageEvent) {
+      if (e.key !== "forma.session" && e.key !== null) return;
+      setSession(e.newValue ?? "");
+      setStatus({});
+      setModel("");
+    }
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
   async function connect() {
     const tab = window.open("about:blank", "_blank");
     if (!tab) {
@@ -60,7 +78,7 @@ export function useProvider() {
     setStatus({ pending: true });
     try {
       const data = await post("connect");
-      sessionStorage.setItem("forma.session", data.session);
+      localStorage.setItem("forma.session", data.session);
       setSession(data.session);
       tab.location.replace(data.url);
     } catch {
@@ -70,11 +88,12 @@ export function useProvider() {
   }
   async function disconnect() {
     try {
-      await post("disconnect", session);
-      sessionStorage.removeItem("forma.session");
+      const result = await post("disconnect", session);
+      if (localStorage.getItem("forma.session") === session)
+        localStorage.removeItem("forma.session");
       setSession("");
       setModel("");
-      setStatus({});
+      setStatus({ error: result.error });
     } catch {
       setStatus({
         ...status,
@@ -122,7 +141,7 @@ export function useProvider() {
               value={provider}
               onChange={(e) => {
                 const next = e.target.value as Source;
-                sessionStorage.setItem("forma.local", String(next !== "chatgpt"));
+                localStorage.setItem("forma.local", String(next !== "chatgpt"));
                 setProvider(next);
               }}
             >
@@ -151,7 +170,7 @@ export function useProvider() {
                       value={model}
                       onChange={(e) => {
                         setModel(e.target.value);
-                        sessionStorage.setItem("forma.model", e.target.value);
+                        localStorage.setItem("forma.model", e.target.value);
                       }}
                     >
                       {status.models?.map((m) => (
@@ -170,6 +189,8 @@ export function useProvider() {
                     </a>
                   </div>
                 </>
+              ) : status.retry ? (
+                <Button onClick={retry}>Retry connection</Button>
               ) : status.pending ? (
                 <span>Waiting for ChatGPT…</span>
               ) : (
@@ -186,5 +207,5 @@ export function useProvider() {
       </Panel>
     );
   }
-  return { controls, request, ready, provider };
+  return { controls, request, ready, provider, retry };
 }
