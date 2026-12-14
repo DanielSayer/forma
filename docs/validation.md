@@ -10,6 +10,8 @@ Try unrelated requests without adding templates or prompt-specific branches. Ins
 
 ## 2. Can a model create them quickly and reliably?
 
+See the [evaluation suite](evaluation.md) and [14 December 2026 measurements](phase-1.md).
+
 Target **under five seconds for a simple application at 30 output tokens per second**, ideally in one inference. At that rate, 150 output tokens consume the full five seconds just generating text. The practical budget is smaller once request latency, reasoning, validation and rendering are included.
 
 Measure from request submission to the first usable screen. Once voice is available, also measure from the end of speech. Record the model, prompt, output tokens, time to first token, total latency and retries.

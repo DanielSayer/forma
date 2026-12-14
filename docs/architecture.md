@@ -29,7 +29,17 @@ The ChatGPT plan and API key paths share a streaming Responses API client. Only 
 
 The runtime checks the structure, field references and supported operations, then evaluates the visible view before accepting the result. Existing state keys must remain present with compatible types. Their current values take precedence over generated defaults. Adding a field is supported. Renaming fields, migrating data and changing live values by prompt are outside this experiment.
 
-React renders the evaluated controls. Buttons execute ordered actions against a copy of the state. Inputs and checkboxes update their bound fields. The browser saves a single definition and its live state together in local storage. The interpreter supports flat lists of scalar values, one level of repetition, conditional visibility and simple expressions. Validation cannot guarantee the generated behaviour matches the request.
+React renders evaluated controls. Buttons execute ordered actions against a copy of the state. Only a successful render and storage write replace the working app. The browser stores the definition, its revision number, live state, scalar checkmarks and one previous definition in a single local storage value. Legacy saves start at revision 1. Undo restores the previous behaviour while retaining the latest values, including any added fields and columns. A new edit replaces the undo point. Reset requires confirmation.
+
+### Records and derived values
+
+A collection declares named string, number and boolean columns. Each inserted record receives a stable id. Repeated controls read columns with `$item.column`. Updates and deletes target that id, even when two records have identical values. Log an event by inserting a record with a timestamp. Existing scalar lists and their checkmarks continue to work. Repeats have one level. A collection can store up to 500 records and a render has a 1,000 control budget, so a long list with several controls per row can reach the render limit sooner. Failed actions leave the previous data intact.
+
+Expressions derive totals with `sum`, convert numeric input with `number`, and read local calendar dates with `today`. `now` returns an ISO timestamp. `daysBetween` compares calendar days. Date and time inputs store strings. Bar charts sum numeric values by label. A `tone` group highlights its children when its condition holds. Apps can use a state field, buttons and `when` groups to switch between views and retain the selected view on reload.
+
+### Browser schedules
+
+An optional schedule repeats an action list at a whole-second interval from 1 to 86,400 seconds. Up to eight schedules share a browser timer. Actions due together run in definition order as one transaction. The page skips hidden ticks and pauses while generating or displaying an error. Reloading restarts the interval. Browser throttling can delay ticks. There is no background service, catch-up, notification or guarantee of wall-clock accuracy. Clock expressions update when an app renders.
 
 ## Agreed stack
 

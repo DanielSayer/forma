@@ -15,7 +15,7 @@ pnpm dev
 
 Open the local URL printed by Vite. Enter submits a request and Shift+Enter inserts a line break. Interact with the generated controls, then describe a change. **Inspector** shows live state, the accepted definition, raw model output, token counts and model request time. The first request may take over a minute to load the model.
 
-One app is saved in local storage per browser origin. **New app** asks before deleting it. Generation uses the local Vite development server and is unavailable in the static build.
+One app is saved in local storage per browser origin. **Undo edit** restores the last definition and keeps data entered since the edit. Timers run while the app is visible and restart on reload. **New app** asks before deleting it. Generation uses the local Vite development server and is unavailable in the static build.
 
 ### Providers
 
@@ -45,6 +45,7 @@ Keep native dependencies outside the runtime. Capacitor and the Android project 
 
 - [Product goals](docs/product.md) covers who the launcher is for and what makes it useful.
 - [Technical direction](docs/architecture.md) records the agreed stack, runtime and platform boundaries.
+- [Generation evaluation](docs/evaluation.md) explains how to measure and compare generation runs.
 - [Validation plan](docs/validation.md) lists the questions to answer first and what evidence to collect.
 
 Keep these pages current as decisions change. Link future experiments from the relevant question in the validation plan, including the date, setup, results and remaining uncertainty.
