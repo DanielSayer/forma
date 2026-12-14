@@ -13,9 +13,34 @@ export function Preview({
   expand: ReactNode;
 }) {
   function control(
-    { kind, label, children, field, actions, scope, progress, checked }: Control,
+    { kind, label, children, field, actions, scope, progress, checked, chart }: Control,
     i: number,
   ) {
+    if (chart) {
+      const scale = Math.max(...chart.map((point) => Math.abs(point.value))) || 1;
+      const signed = chart.some((point) => point.value < 0);
+      return (
+        <ul className="bars" key={i} aria-label="Bar chart">
+          {chart.map(({ label, value }, index) => {
+            const width = (Math.abs(value) / scale) * (signed ? 50 : 100);
+            return (
+              <li key={index}>
+                <span>{label}</span>
+                <strong>{value}</strong>
+                <div aria-hidden="true">
+                  <div
+                    style={{
+                      width: width + "%",
+                      marginLeft: (signed ? 50 - (value < 0 ? width : 0) : 0) + "%",
+                    }}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      );
+    }
     if (children) {
       const button = children.find((c) => c.kind === "button");
       if (
@@ -87,8 +112,9 @@ export function Preview({
         </label>
       ) : (
         <label className="entry-field" key={i}>
-          <span className="sr-only">{label}</span>
+          <span className={kind === "input" ? "sr-only" : "field-label"}>{label}</span>
           <input
+            type={kind === "input" ? "text" : kind}
             placeholder={label}
             value={String(app.state[field])}
             onChange={(e) => change(e.target.value)}

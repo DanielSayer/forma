@@ -213,3 +213,40 @@ progress::-webkit-progress-value {
     flex: 1;
   }
 }
+
+.tone {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #efedff;
+  color: #392f95;
+  padding: 12px;
+  border-inline-start: 3px solid #6354de;
+  border-radius: 6px;
+}
+.field-label {
+  display: block;
+  color: #52556a;
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+.bars {
+  display: grid;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+}
+.bars li > div {
+  grid-column: 1/-1;
+  background: #efeff8;
+  border-radius: 4px;
+}
+.bars li > div > div {
+  height: 8px;
+  border-radius: inherit;
+  background: #5947e7;
+}
