@@ -114,6 +114,7 @@ progress::-webkit-progress-value {
   background: #4735cf;
 }
 .entry {
+  align-items: flex-end;
   flex-wrap: nowrap;
   gap: 10px;
   margin-bottom: 6px;

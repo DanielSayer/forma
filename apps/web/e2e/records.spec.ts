@@ -65,6 +65,8 @@ test("record history, computed totals and chart survive navigation, edits and un
   await page.getByLabel("Day", { exact: true }).fill("2026-12-12");
   await page.getByLabel("Start", { exact: true }).fill("09:15");
   await page.getByLabel("Minutes").fill("25");
+  const label = await page.getByText("Minutes", { exact: true }).boundingBox();
+  expect(label?.height).toBeGreaterThan(10);
   await page.getByText("Record", { exact: true }).tap();
   await page.getByText("Summary", { exact: true }).tap();
   await expect(page.getByRole("heading", { name: "Total 25" })).toBeVisible();

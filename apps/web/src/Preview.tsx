@@ -112,10 +112,9 @@ export function Preview({
         </label>
       ) : (
         <label className="entry-field" key={i}>
-          <span className={kind === "input" ? "sr-only" : "field-label"}>{label}</span>
+          <span className="field-label">{label}</span>
           <input
             type={kind === "input" ? "text" : kind}
-            placeholder={label}
             value={String(app.state[field])}
             onChange={(e) => change(e.target.value)}
           />

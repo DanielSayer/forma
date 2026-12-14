@@ -191,7 +191,7 @@ test("focus mode retains edits and local entries while progress follows checked 
   const prompt = page.getByLabel("Prompt");
   await prompt.fill("Something to do");
   await prompt.press("Enter");
-  const entry = page.getByPlaceholder("Task");
+  const entry = page.getByLabel("Task", { exact: true });
   await entry.fill("Read");
   await entry.press("Enter");
   await expect(entry).toHaveValue("");
