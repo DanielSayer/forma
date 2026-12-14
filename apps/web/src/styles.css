@@ -283,15 +283,29 @@ input::placeholder {
   }
 }
 .desktop .workspace {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 80px);
+  padding-bottom: 16px;
   width: min(100%, 1120px);
   margin: 0 auto;
   padding-top: 18px;
 }
+.desktop .workspace > fieldset {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 8px 12px;
+}
+@media (max-width: 690px) {
+  .desktop .workspace {
+    height: calc(100dvh - 66px);
+    padding: 8px 8px 12px;
+  }
+}
 .desktop .workspace > form,
 .editing .workspace > form {
-  position: sticky;
-  bottom: 14px;
-  z-index: 2;
+  width: 100%;
   max-width: 740px;
   margin: 24px auto 0;
   box-shadow: 0 6px 24px #29295414;

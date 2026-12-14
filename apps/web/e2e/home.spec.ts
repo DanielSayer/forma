@@ -92,6 +92,14 @@ test("widgets reorder, resize and unpin with touch-sized controls at 320px", asy
     "large",
   );
 
+  for (const width of [768, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const launcher = page.getByRole("button", { name: "Open Scores" });
+    await launcher.evaluate((el) => el.scrollIntoView({ block: "end" }));
+    const icon = await launcher.boundingBox();
+    const prompt = await page.getByLabel("Prompt").boundingBox();
+    expect(icon!.y + icon!.height).toBeLessThanOrEqual(prompt!.y);
+  }
   const controls = page.getByRole("toolbar", { name: "Scores widget options" }).getByRole("button");
   for (const box of await controls.evaluateAll((buttons) =>
     buttons.map((b) => b.getBoundingClientRect()),
