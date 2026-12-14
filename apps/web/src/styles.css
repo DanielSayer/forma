@@ -282,3 +282,91 @@ input::placeholder {
     display: none;
   }
 }
+.desktop .workspace {
+  width: min(100%, 1120px);
+  margin: 0 auto;
+  padding-top: 18px;
+}
+.desktop .workspace > form,
+.editing .workspace > form {
+  position: sticky;
+  bottom: 14px;
+  z-index: 2;
+  max-width: 740px;
+  margin: 24px auto 0;
+  box-shadow: 0 6px 24px #29295414;
+}
+.catalogue {
+  max-width: 740px;
+  margin: auto;
+}
+.catalogue input,
+.catalogue article {
+  width: 100%;
+  border: 1px solid #dedfeb;
+  background: white;
+  border-radius: 16px;
+  padding: 14px 18px;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.catalogue summary {
+  cursor: pointer;
+  color: #565978;
+  font-size: 14px;
+  padding: 10px 0;
+}
+.catalogue pre {
+  max-height: 200px;
+  overflow: auto;
+  font-size: 13px;
+  background: #f6f6fc;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+@media (max-width: 760px) {
+  header {
+    height: auto;
+    min-height: 66px;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-block: 10px;
+  }
+  nav {
+    flex-wrap: wrap;
+  }
+  nav .nav-label,
+  .new-app span,
+  .divider {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  header h1 {
+    display: none;
+  }
+  nav {
+    width: 100%;
+    justify-content: space-between;
+  }
+  nav button[data-slot] {
+    padding-inline: 6px;
+  }
+  nav .source {
+    width: 44px;
+  }
+  nav .source svg:first-child {
+    display: block;
+  }
+  nav .source span,
+  nav .source svg:last-child {
+    display: none;
+  }
+  nav button[data-slot] {
+    min-width: 44px;
+    height: 44px;
+  }
+  nav button[data-slot].source {
+    padding: 0;
+  }
+}

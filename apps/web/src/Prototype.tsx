@@ -1,10 +1,9 @@
 import { Button } from "./ui/button";
-import { Panel } from "./Panel";
-import { useState, useRef } from "react";
+import { Inspector, type Result } from "./Inspector";
+import { useState, useRef, useEffect, useEffectEvent } from "react";
 import {
   Undo2,
   ArrowUp,
-  CodeXml,
   Plus,
   LoaderCircle,
   Droplets,
@@ -15,7 +14,12 @@ import {
   Maximize2,
   Minimize2,
 } from "lucide-react";
-import { edit, restore, save, undo, type Revision } from "./revisions";
+import { loadLibrary, saveLibrary, createApp, editApp, type Library } from "./library";
+import { parseCommand, type Command } from "./commands";
+import { applyCommand, showDue } from "./environment";
+import { pinnedWidgets } from "./home-model";
+import { Home } from "./Home";
+import { LibraryView } from "./LibraryView";
 import { type App } from "@forma/runtime";
 import { useSchedules } from "./useSchedules";
 import { Preview } from "./Preview";
@@ -38,40 +42,83 @@ const suggestions = [
     text: "Make a packing list with a text field to add items and a remove button beside each item.",
   },
 ];
-type Result = {
-  definition?: unknown;
-  raw: string;
-  model: string;
-  input: number;
-  output: number;
-  ms: number;
-  error?: string;
-};
-
 export function Prototype() {
   const source = useProvider();
-  const [revision, setRevision] = useState(restore);
-  const { app, previous, problem } = revision;
+  const [library, setLibrary] = useState(loadLibrary);
+  const [catalogue, setCatalogue] = useState(false);
+  const [notice, setNotice] = useState("");
+  const revision = library.entries.find((e) => e.id === library.active && !e.deleted);
+  const app = revision?.app;
+  const problem = library.problem;
+  const empty = !library.entries.some((e) => !e.deleted);
   const [prompt, setPrompt] = useState("");
   const [result, setResult] = useState<Result>();
   const [busy, setBusy] = useState(false);
   const [focus, setFocus] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
-  function commit(value: Revision) {
-    setRevision(save(revision, value));
+  function commit(next: Library) {
+    setLibrary(saveLibrary(library, next));
     setError("");
-  }
-  function interact(next: () => App) {
-    try {
-      commit({ ...revision, app: next() });
-    } catch (e) {
-      setError(String(e));
+    setNotice("");
+    if (next.active !== library.active) {
+      setFocus(false);
+      setCatalogue(false);
+      setResult(undefined);
     }
   }
-  useSchedules(app, busy || Boolean(error), interact);
+  function change(make: () => Library) {
+    try {
+      commit(make());
+      return true;
+    } catch (e) {
+      setError(String(e));
+      return false;
+    }
+  }
+  function update(id: string, next: () => App) {
+    change(() => ({
+      ...library,
+      entries: library.entries.map((e) => (e.id === id ? { ...e, app: next() } : e)),
+    }));
+  }
+  function dispatch(command: Command) {
+    if (!change(() => applyCommand(library, command))) return false;
+    if (command.type === "home" || command.type === "open") {
+      setCatalogue(false);
+      setFocus(false);
+    }
+    if (command.type === "schedule") setNotice("Weekly schedule saved. Manage it on Home.");
+    if (command.type === "undo") setResult(undefined);
+    return true;
+  }
+  const paused = busy || Boolean(error) || Boolean(problem);
+  const visible = revision
+    ? [revision]
+    : catalogue
+      ? []
+      : pinnedWidgets(library).map(({ entry }) => entry);
+  const checkTime = useEffectEvent(() => {
+    if (paused || document.hidden) return;
+    const next = showDue(library, new Date());
+    if (next !== library) change(() => next);
+  });
+  useEffect(() => {
+    if (!library.reminders.length) return;
+    const timer = setInterval(checkTime, 1000);
+    return () => clearInterval(timer);
+  }, [library.reminders.length]);
+  const command = prompt.trim() ? parseCommand(prompt.trim(), library) : null;
   async function submit() {
-    if (!prompt.trim() || busy || !source.ready) return;
+    if (!prompt.trim() || busy) return;
+    if (command) {
+      if (dispatch(command)) {
+        setPrompt("");
+        if (command.type !== "schedule") setNotice("Done");
+      }
+      return;
+    }
+    if (!source.ready) return;
     setBusy(true);
     setResult(undefined);
     setError("");
@@ -92,8 +139,9 @@ export function Prototype() {
         if (source.provider === "chatgpt") source.retry();
         throw Error(data.error ?? "Generation failed. Try again.");
       }
+      const definition = data.definition ?? JSON.parse(data.raw);
+      commit(revision ? editApp(library, revision.id, definition) : createApp(library, definition));
       setResult(data);
-      commit(edit(revision, data.definition ?? JSON.parse(data.raw)));
       setPrompt("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Generation failed. Try again.");
@@ -101,21 +149,20 @@ export function Prototype() {
       setBusy(false);
     }
   }
-  function reset() {
-    if ((app || problem) && !confirm("Delete this app and its saved data to start over?")) return;
-    try {
-      commit({ app: null, version: 0 });
-    } catch (e) {
-      setError(String(e));
-      return;
-    }
+  function navigate(showLibrary: boolean) {
+    if (library.active && !dispatch({ type: "home" })) return;
+    setCatalogue(showLibrary);
     setFocus(false);
-    setResult(undefined);
-    setPrompt("");
+    setNotice("");
     setError("");
   }
   return (
     <>
+      {visible
+        .filter((e) => e.app.definition.schedules?.length)
+        .map((e) => (
+          <AppTimer key={e.id} app={e.app} paused={paused} update={(next) => update(e.id, next)} />
+        ))}
       <header>
         <h1>
           <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
@@ -126,70 +173,59 @@ export function Prototype() {
           Forma
         </h1>
         <nav>
+          {!problem && (
+            <>
+              <Button
+                disabled={busy}
+                variant={!app && !catalogue ? "secondary" : "ghost"}
+                onClick={() => navigate(false)}
+              >
+                Home
+              </Button>
+              <Button
+                disabled={busy}
+                variant={catalogue ? "secondary" : "ghost"}
+                onClick={() => navigate(true)}
+              >
+                Library
+              </Button>
+            </>
+          )}
           {source.controls(busy)}
           <span className="divider" />
-          <Panel
-            title="Inspector"
-            trigger={
-              <Button variant="ghost" aria-label="Inspector">
-                <CodeXml />
-                <span className="nav-label">Inspector</span>
-              </Button>
-            }
-          >
-            {result && (
-              <p>
-                {result.model} · {result.input} tokens in · {result.output} out · {result.ms} ms
-              </p>
-            )}
-            {error && <p role="alert">{error}</p>}
-            {app && (
-              <>
-                <h3>Live state</h3>
-                <pre>{JSON.stringify(app.state, null, 2)}</pre>
-                {Object.keys(app.checked).length > 0 && (
-                  <>
-                    <h3>Checked row indices</h3>
-                    <pre>{JSON.stringify(app.checked, null, 2)}</pre>
-                  </>
-                )}
-                <h3>Definition ? revision {revision.version}</h3>
-                <pre>{JSON.stringify(app.definition, null, 2)}</pre>
-              </>
-            )}
-            {result && (
-              <>
-                <h3>Model output</h3>
-                <pre>{result.raw}</pre>
-              </>
-            )}
-            {!app && !result && (
-              <p>Build an app to inspect its definition, live state and generation time.</p>
-            )}
-          </Panel>
-          {app && (
-            <Button className="new-app" disabled={busy} onClick={reset} aria-label="New app">
+          <Inspector revision={revision} result={result} error={error} />
+          {!problem && (app || catalogue || !empty) && (
+            <Button
+              className="new-app"
+              disabled={busy}
+              onClick={() => {
+                navigate(false);
+                setPrompt("");
+                requestAnimationFrame(() => input.current?.focus());
+              }}
+              aria-label="New app"
+            >
               <Plus />
               <span>New app</span>
             </Button>
           )}
         </nav>
       </header>
-      <main className={focus ? "focused" : app ? "editing" : "start"}>
+      <main
+        className={focus ? "focused" : app ? "editing" : catalogue || !empty ? "desktop" : "start"}
+      >
         <div className="workspace">
           {problem ? (
             <section role="alert">
               <p>{problem}</p>
-              <Button onClick={() => setRevision(restore())}>Retry</Button>
-              <Button variant="outline" onClick={reset}>
-                Start over
-              </Button>
+              <Button onClick={() => setLibrary(loadLibrary())}>Retry</Button>
             </section>
           ) : app ? (
             <fieldset disabled={busy}>
               <Preview
                 app={app}
-                update={interact}
+                title={revision?.name}
+                update={(next) => update(revision!.id, next)}
                 expand={
                   <Button
                     variant="outline"
@@ -203,42 +239,54 @@ export function Prototype() {
                 }
               />
             </fieldset>
+          ) : catalogue || !empty ? (
+            <fieldset disabled={busy}>
+              {catalogue ? (
+                <LibraryView library={library} dispatch={dispatch} change={change} />
+              ) : (
+                <Home library={library} dispatch={dispatch} update={update} />
+              )}
+            </fieldset>
           ) : (
             <div className="intro">
-              <svg aria-hidden="true" viewBox="0 0 240 105" width="210">
-                {Array.from({ length: 33 }, (_, i) => (
-                  <ellipse
-                    key={i}
-                    cx={54 + i * 4.1}
-                    cy={52 + 9 * Math.sin(i * 0.19)}
-                    rx="22"
-                    ry="40"
-                    transform={`rotate(${i * 4.5 - 70} ${54 + i * 4.1} ${52 + 9 * Math.sin(i * 0.19)})`}
-                    stroke={`hsl(${231 + i * 0.48} 85% ${49 + i * 0.78}%)`}
-                    strokeWidth="1.65"
-                    fill="none"
-                  />
-                ))}
-              </svg>
               <h2>What would you like to build?</h2>
             </div>
           )}
-          {!focus && previous && (
-            <Button
-              variant="ghost"
-              disabled={busy}
-              onClick={() => {
-                try {
-                  commit(undo(revision));
-                  setResult(undefined);
-                } catch (e) {
-                  setError(String(e));
-                }
-              }}
-            >
-              <Undo2 />
-              Undo edit
-            </Button>
+          {!focus && revision && (
+            <div className="flex gap-2 my-3">
+              {library.widgets.some((w) => w.id === revision.id) ? (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => dispatch({ type: "unpin", id: revision.id })}
+                >
+                  Unpin
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => dispatch({ type: "pin", id: revision.id })}
+                >
+                  Pin to Home
+                </Button>
+              )}
+              {revision.previous && (
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => dispatch({ type: "undo", id: revision.id })}
+                >
+                  <Undo2 />
+                  Undo edit
+                </Button>
+              )}
+            </div>
+          )}
+          {notice && (
+            <p className="notice" role="status">
+              {notice}
+            </p>
           )}
           {!focus && !problem && (
             <form
@@ -253,7 +301,13 @@ export function Prototype() {
                 ref={input}
                 maxLength={2000}
                 aria-label="Prompt"
-                placeholder={app ? "Ask Forma to make a change…" : "Describe your app…"}
+                placeholder={
+                  app
+                    ? "Ask Forma to make a change…"
+                    : empty
+                      ? "Describe your app…"
+                      : "Create an app or ask Forma…"
+                }
                 value={prompt}
                 disabled={busy}
                 onChange={(e) => setPrompt(e.target.value)}
@@ -271,7 +325,7 @@ export function Prototype() {
                 className="send"
                 size="icon-lg"
                 type="submit"
-                disabled={!prompt.trim() || busy || !source.ready}
+                disabled={!prompt.trim() || busy || (!command && !source.ready)}
                 aria-label={app ? "Apply changes" : "Build app"}
               >
                 {busy ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
@@ -285,12 +339,12 @@ export function Prototype() {
             <p className="notice">OpenAI API usage is billed separately.</p>
           )}
           {error && <p role="alert">{error}</p>}
-          {app?.definition.schedules?.length && error ? (
+          {visible.some((e) => e.app.definition.schedules?.length) && error ? (
             <Button variant="outline" onClick={() => setError("")}>
               Resume paused timers
             </Button>
           ) : null}
-          {!app && !problem && (
+          {!app && !problem && empty && !catalogue && (
             <div className="ideas">
               {suggestions.map(({ icon: Icon, title, text }) => (
                 <Button
@@ -314,4 +368,17 @@ export function Prototype() {
       </main>
     </>
   );
+}
+
+function AppTimer({
+  app,
+  paused,
+  update,
+}: {
+  app: App;
+  paused: boolean;
+  update: (next: () => App) => void;
+}) {
+  useSchedules(app, paused, update);
+  return null;
 }

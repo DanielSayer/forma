@@ -45,7 +45,15 @@ function revise(entry: Entry, next: Revision): Entry {
     ...entry.history,
     { version: entry.version, definition: entry.app.definition },
   ].slice(-historyLimit);
-  return { ...entry, app: next.app!, version: next.version, previous: next.previous, history };
+  const name = entry.name === entry.app.definition.name ? next.app!.definition.name : entry.name;
+  return {
+    ...entry,
+    name,
+    app: next.app!,
+    version: next.version,
+    previous: next.previous,
+    history,
+  };
 }
 
 export function createApp(lib: Library, definition: unknown): Library {
