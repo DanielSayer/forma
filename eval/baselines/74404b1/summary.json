@@ -1,0 +1,139 @@
+{
+  "meta": {
+    "runId": "2026-12-14T01-51-26-856Z",
+    "startedAt": "2026-12-14T01:51:31.247Z",
+    "provider": "ollama",
+    "model": "gpt-oss:20b",
+    "commit": "74404b1108462d6ff7d6c3eeaed063acddb697f7",
+    "dirty": false,
+    "sources": "6ebff9ae8e4445df",
+    "split": "dev",
+    "cases": [
+      "water-goal",
+      "packing-list",
+      "door-tally",
+      "edit-counter-step",
+      "edit-packing-count",
+      "edit-water-goal"
+    ],
+    "repeats": 1,
+    "retries": 0,
+    "warmupMs": 3465,
+    "node": "v26.7.0"
+  },
+  "groups": {
+    "all": {
+      "trials": 6,
+      "attempts": 6,
+      "firstPassStructural": 0.8333333333333334,
+      "firstPassValid": 0.8333333333333334,
+      "validWithinRetries": 0.8333333333333334,
+      "firstPassBehaviour": 0.6666666666666666,
+      "behaviour": 0.6666666666666666,
+      "preservation": 1,
+      "meanAttempts": 1,
+      "failures": {
+        "structure": 1,
+        "behaviour": 1
+      },
+      "latencyMs": {
+        "median": 5188,
+        "p95": 8898
+      },
+      "timeToValidMs": {
+        "median": 5875,
+        "p95": 8898
+      },
+      "tokens": {
+        "input": 3673,
+        "output": 699,
+        "outputMedian": 113.5,
+        "outputP95": 184
+      }
+    },
+    "dev": {
+      "trials": 6,
+      "attempts": 6,
+      "firstPassStructural": 0.8333333333333334,
+      "firstPassValid": 0.8333333333333334,
+      "validWithinRetries": 0.8333333333333334,
+      "firstPassBehaviour": 0.6666666666666666,
+      "behaviour": 0.6666666666666666,
+      "preservation": 1,
+      "meanAttempts": 1,
+      "failures": {
+        "structure": 1,
+        "behaviour": 1
+      },
+      "latencyMs": {
+        "median": 5188,
+        "p95": 8898
+      },
+      "timeToValidMs": {
+        "median": 5875,
+        "p95": 8898
+      },
+      "tokens": {
+        "input": 3673,
+        "output": 699,
+        "outputMedian": 113.5,
+        "outputP95": 184
+      }
+    },
+    "create": {
+      "trials": 3,
+      "attempts": 3,
+      "firstPassStructural": 0.6666666666666666,
+      "firstPassValid": 0.6666666666666666,
+      "validWithinRetries": 0.6666666666666666,
+      "firstPassBehaviour": 0.6666666666666666,
+      "behaviour": 0.6666666666666666,
+      "meanAttempts": 1,
+      "failures": {
+        "structure": 1
+      },
+      "latencyMs": {
+        "median": 6102,
+        "p95": 8898
+      },
+      "timeToValidMs": {
+        "median": 7500,
+        "p95": 8898
+      },
+      "tokens": {
+        "input": 1693,
+        "output": 415,
+        "outputMedian": 135,
+        "outputP95": 184
+      }
+    },
+    "edit": {
+      "trials": 3,
+      "attempts": 3,
+      "firstPassStructural": 1,
+      "firstPassValid": 1,
+      "validWithinRetries": 1,
+      "firstPassBehaviour": 0.6666666666666666,
+      "behaviour": 0.6666666666666666,
+      "preservation": 1,
+      "meanAttempts": 1,
+      "failures": {
+        "behaviour": 1
+      },
+      "latencyMs": {
+        "median": 4085,
+        "p95": 5875
+      },
+      "timeToValidMs": {
+        "median": 4085,
+        "p95": 5875
+      },
+      "tokens": {
+        "input": 1980,
+        "output": 284,
+        "outputMedian": 89,
+        "outputP95": 131
+      }
+    }
+  }
+}

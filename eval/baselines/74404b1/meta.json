@@ -1,0 +1,22 @@
+{
+  "runId": "2026-12-14T01-51-26-856Z",
+  "startedAt": "2026-12-14T01:51:31.247Z",
+  "provider": "ollama",
+  "model": "gpt-oss:20b",
+  "commit": "74404b1108462d6ff7d6c3eeaed063acddb697f7",
+  "dirty": false,
+  "sources": "6ebff9ae8e4445df",
+  "split": "dev",
+  "cases": [
+    "water-goal",
+    "packing-list",
+    "door-tally",
+    "edit-counter-step",
+    "edit-packing-count",
+    "edit-water-goal"
+  ],
+  "repeats": 1,
+  "retries": 0,
+  "warmupMs": 3465,
+  "node": "v26.7.0"
+}

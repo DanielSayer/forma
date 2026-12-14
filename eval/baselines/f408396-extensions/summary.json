@@ -1,0 +1,91 @@
+{
+  "meta": {
+    "runId": "2026-12-14T01-57-34-835Z",
+    "startedAt": "2026-12-14T01:57:39.175Z",
+    "provider": "ollama",
+    "model": "gpt-oss:20b",
+    "commit": "f408396500aa92d56adbf7565cbedf6b86e0b970",
+    "dirty": false,
+    "sources": "d45cc2d62c76c092",
+    "split": "dev",
+    "cases": ["practice-history", "timer-teeth", "celsius"],
+    "repeats": 1,
+    "retries": 0,
+    "warmupMs": 3550,
+    "node": "v26.7.0"
+  },
+  "groups": {
+    "all": {
+      "trials": 3,
+      "attempts": 3,
+      "firstPassStructural": 0,
+      "firstPassValid": 0,
+      "validWithinRetries": 0,
+      "firstPassBehaviour": 0,
+      "behaviour": 0,
+      "meanAttempts": 1,
+      "failures": {
+        "structure": 3
+      },
+      "latencyMs": {
+        "median": 19027,
+        "p95": 21591
+      },
+      "timeToValidMs": {},
+      "tokens": {
+        "input": 2551,
+        "output": 1184,
+        "outputMedian": 442,
+        "outputP95": 515
+      }
+    },
+    "dev": {
+      "trials": 3,
+      "attempts": 3,
+      "firstPassStructural": 0,
+      "firstPassValid": 0,
+      "validWithinRetries": 0,
+      "firstPassBehaviour": 0,
+      "behaviour": 0,
+      "meanAttempts": 1,
+      "failures": {
+        "structure": 3
+      },
+      "latencyMs": {
+        "median": 19027,
+        "p95": 21591
+      },
+      "timeToValidMs": {},
+      "tokens": {
+        "input": 2551,
+        "output": 1184,
+        "outputMedian": 442,
+        "outputP95": 515
+      }
+    },
+    "create": {
+      "trials": 3,
+      "attempts": 3,
+      "firstPassStructural": 0,
+      "firstPassValid": 0,
+      "validWithinRetries": 0,
+      "firstPassBehaviour": 0,
+      "behaviour": 0,
+      "meanAttempts": 1,
+      "failures": {
+        "structure": 3
+      },
+      "latencyMs": {
+        "median": 19027,
+        "p95": 21591
+      },
+      "timeToValidMs": {},
+      "tokens": {
+        "input": 2551,
+        "output": 1184,
+        "outputMedian": 442,
+        "outputP95": 515
+      }
+    }
+  }
+}
