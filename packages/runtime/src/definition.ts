@@ -19,6 +19,15 @@ const base = z.strictObject({
   name: z.string().trim().min(1).max(80),
   state: z.record(key, value),
   view: z.array(z.unknown()).min(1),
+  schedules: z
+    .array(
+      z.strictObject({
+        everySeconds: z.number().int().min(1).max(86400),
+        actions: z.array(z.unknown()).min(1).max(12),
+      }),
+    )
+    .max(8)
+    .optional(),
   collections: z
     .record(
       key,
@@ -38,7 +47,13 @@ export type Expr = string | number | boolean | [string, ...Expr[]];
 export type Fields = Record<string, Expr>;
 export type Action = [string, string, (Expr | Fields)?];
 export type View = [string, ...unknown[]];
-export type Definition = { name: string; state: State; view: View[]; collections?: Collections };
+export type Definition = {
+  name: string;
+  state: State;
+  view: View[];
+  schedules?: { everySeconds: number; actions: Action[] }[];
+  collections?: Collections;
+};
 export type App = { definition: Definition; state: State; checked: Record<string, number[]> };
 
 const operators = {
@@ -144,6 +159,33 @@ export function parseDefinition(input: unknown): Definition {
       args.forEach((a) => expression(a, repeat, depth + 1));
     } else check(scalar.safeParse(e).success, "Invalid literal");
   }
+  function validateActions(actions: unknown[], repeat?: string): asserts actions is Action[] {
+    for (const action of actions) {
+      const [kind, k, arg, ...rest] = tuple(action);
+      check(!rest.length, "Invalid action arguments");
+      if (recordActions.includes(kind)) {
+        const columns = collection(k);
+        if (kind === "delete") check(arg === undefined, "Delete takes no values");
+        else fields(arg, columns, repeat);
+        check(kind === "insert" || repeat === k, kind + " needs a repeat over " + k);
+        continue;
+      }
+      const initial = field(k);
+      check(!columnsOf(k), "Use insert, update or delete for " + k);
+      check(
+        !rest.length && (kind === "toggle" ? arg === undefined : arg !== undefined),
+        "Invalid action arguments",
+      );
+      check(
+        kind === "set" ||
+          (kind === "increment" && typeof initial === "number") ||
+          (kind === "toggle" && typeof initial === "boolean") ||
+          (["append", "remove"].includes(kind) && Array.isArray(initial)),
+        "Invalid action: " + kind,
+      );
+      if (arg !== undefined) expression(arg, repeat);
+    }
+  }
   function nodes(children: unknown, repeat?: string, depth = 0): View[] {
     check(
       Array.isArray(children) && children.length && depth < 10,
@@ -231,31 +273,7 @@ export function parseDefinition(input: unknown): Definition {
           );
           const actions = Array.isArray(b[0]) ? [...b, ...extra] : [b, ...extra];
           check(actions.length <= 12, "Too many actions");
-          for (const action of actions) {
-            const [kind, k, arg, ...rest] = tuple(action);
-            check(!rest.length, "Invalid action arguments");
-            if (recordActions.includes(kind)) {
-              const columns = collection(k);
-              if (kind === "delete") check(arg === undefined, "Delete takes no values");
-              else fields(arg, columns, repeat);
-              check(kind === "insert" || repeat === k, kind + " needs a repeat over " + k);
-              continue;
-            }
-            const initial = field(k);
-            check(!columnsOf(k), "Use insert, update or delete for " + k);
-            check(
-              !rest.length && (kind === "toggle" ? arg === undefined : arg !== undefined),
-              "Invalid action arguments",
-            );
-            check(
-              kind === "set" ||
-                (kind === "increment" && typeof initial === "number") ||
-                (kind === "toggle" && typeof initial === "boolean") ||
-                (["append", "remove"].includes(kind) && Array.isArray(initial)),
-              "Invalid action: " + kind,
-            );
-            if (arg !== undefined) expression(arg, repeat);
-          }
+          validateActions(actions, repeat);
           return [op, a, actions];
         }
         default:
@@ -264,7 +282,14 @@ export function parseDefinition(input: unknown): Definition {
       return node;
     });
   }
-  return { ...result.data, view: nodes(view) };
+  const { schedules, ...definition } = result.data;
+  const parsed: Definition = { ...definition, view: nodes(view) };
+  if (schedules?.length)
+    parsed.schedules = schedules.map(({ everySeconds, actions }) => {
+      validateActions(actions);
+      return { everySeconds, actions };
+    });
+  return parsed;
 }
 
 export function install(input: unknown, previous?: State, checked: App["checked"] = {}): App {

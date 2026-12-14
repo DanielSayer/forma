@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { edit, restore, save, storage, undo, type Revision } from "./revisions";
 import { type App } from "@forma/runtime";
+import { useSchedules } from "./useSchedules";
 import { Preview } from "./Preview";
 import { useProvider } from "./Provider";
 
@@ -69,6 +70,7 @@ export function Prototype() {
       setError(String(e));
     }
   }
+  useSchedules(app, busy || Boolean(error), interact);
   async function submit() {
     if (!prompt.trim() || busy || !source.ready) return;
     setBusy(true);
@@ -280,6 +282,11 @@ export function Prototype() {
             <p className="notice">OpenAI API usage is billed separately.</p>
           )}
           {error && <p role="alert">{error}</p>}
+          {app?.definition.schedules?.length && error ? (
+            <Button variant="outline" onClick={() => setError("")}>
+              Resume paused timers
+            </Button>
+          ) : null}
           {!app && !problem && (
             <div className="ideas">
               {suggestions.map(({ icon: Icon, title, text }) => (
