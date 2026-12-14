@@ -1,2 +1,4 @@
 export { openApp, render, run, type Control } from "./execute";
-export type { App, State, Definition, Action } from "./definition";
+export { parseDefinition } from "./definition";
+export type { App, State, Definition, Action, Expr, Fields, Value, View } from "./definition";
+export type { Collections, ColumnType, Columns, Row, Scalar } from "./records";

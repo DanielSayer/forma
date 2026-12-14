@@ -1,4 +1,13 @@
 import { z } from "zod";
+import {
+  columnType,
+  columnTypes,
+  restoreRows,
+  type Collections,
+  type Columns,
+  type Row,
+  type Scalar,
+} from "./records";
 
 const scalar = z.union([z.string().max(2000), z.number(), z.boolean()]);
 const value = z.union([scalar, z.array(scalar).max(200)]);
@@ -10,13 +19,26 @@ const base = z.strictObject({
   name: z.string().trim().min(1).max(80),
   state: z.record(key, value),
   view: z.array(z.unknown()).min(1),
+  collections: z
+    .record(
+      key,
+      z
+        .record(
+          key.refine((k) => k !== "id"),
+          z.enum(columnTypes),
+        )
+        .refine((c) => Object.keys(c).length >= 1 && Object.keys(c).length <= 20),
+    )
+    .refine((c) => Object.keys(c).length <= 10)
+    .optional(),
 });
-export type Value = z.infer<typeof value>;
+export type Value = Scalar | Scalar[] | Row[];
 export type State = Record<string, Value>;
 export type Expr = string | number | boolean | [string, ...Expr[]];
-export type Action = [string, string, Expr?];
+export type Fields = Record<string, Expr>;
+export type Action = [string, string, (Expr | Fields)?];
 export type View = [string, ...unknown[]];
-export type Definition = { name: string; state: State; view: View[] };
+export type Definition = { name: string; state: State; view: View[]; collections?: Collections };
 export type App = { definition: Definition; state: State; checked: Record<string, number[]> };
 
 const operators = {
@@ -35,7 +57,12 @@ const operators = {
   not: 1,
   len: 1,
   if: 3,
+  number: 1,
+  daysBetween: 2,
+  now: 0,
+  today: 0,
 };
+const recordActions = ["insert", "update", "delete"];
 
 function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw Error(message);
@@ -54,19 +81,62 @@ export function parseDefinition(input: unknown): Definition {
       "Expected a name, simple state fields and a non-empty view. " +
         result.error.issues[0].message,
     );
-  const { state, view } = result.data;
+  const { state, view, collections = {} } = result.data;
+  for (const list of Object.keys(collections)) {
+    const initial = state[list];
+    check(
+      initial === undefined || (Array.isArray(initial) && !initial.length),
+      "Collection must start as an empty list: " + list,
+    );
+    state[list] = [];
+  }
   let budget = 400;
   function field(k: unknown): Value {
     check(typeof k === "string" && Object.hasOwn(state, k), "Unknown state field: " + String(k));
     return state[k];
   }
-  function expression(e: unknown, repeat: boolean, depth = 0) {
+  function columnsOf(list: unknown): Columns | undefined {
+    return typeof list === "string" && Object.hasOwn(collections, list)
+      ? collections[list]
+      : undefined;
+  }
+  function collection(list: unknown): Columns {
+    const columns = columnsOf(list);
+    check(columns, "Unknown collection: " + String(list));
+    return columns;
+  }
+  function itemColumn(e: string, repeat?: string) {
+    const columns = columnsOf(repeat);
+    check(columns, e + " needs a repeat over a collection");
+    const name = e.slice("$item.".length);
+    const type = name === "id" ? "string" : columnType(columns, name);
+    check(type, "Unknown record column: " + e);
+    return type;
+  }
+  function fields(arg: unknown, columns: Columns, repeat?: string) {
+    check(typeof arg === "object" && arg !== null && !Array.isArray(arg), "Expected column values");
+    for (const [column, e] of Object.entries(arg)) {
+      check(columnType(columns, column), "Unknown column: " + column);
+      expression(e, repeat);
+    }
+  }
+  function expression(e: unknown, repeat?: string, depth = 0) {
     check(depth < 12 && --budget >= 0, "Expression too complex");
-    if (typeof e === "string" && e.startsWith("$")) {
+    if (typeof e === "string" && e.startsWith("$item.")) {
+      itemColumn(e, repeat);
+    } else if (typeof e === "string" && e.startsWith("$")) {
+      check(!(e === "$item" && columnsOf(repeat)), "Use $item.column for records");
       if (repeat && (e === "$item" || e === "$index")) return;
       field(e.slice(1));
     } else if (Array.isArray(e)) {
       const [op, ...args] = tuple(e);
+      if (op === "sum") {
+        check(
+          args.length === 2 && columnType(collection(args[0]), args[1]) === "number",
+          "Sum needs a collection and a number column",
+        );
+        return;
+      }
       check(
         Object.hasOwn(operators, op) && args.length === operators[op as keyof typeof operators],
         "Invalid expression: " + op,
@@ -74,7 +144,7 @@ export function parseDefinition(input: unknown): Definition {
       args.forEach((a) => expression(a, repeat, depth + 1));
     } else check(scalar.safeParse(e).success, "Invalid literal");
   }
-  function nodes(children: unknown, repeat = false, depth = 0): View[] {
+  function nodes(children: unknown, repeat?: string, depth = 0): View[] {
     check(
       Array.isArray(children) && children.length && depth < 10,
       "Expected a non-empty list of views within depth limit",
@@ -102,8 +172,9 @@ export function parseDefinition(input: unknown): Definition {
       switch (op) {
         case "repeat":
           check(!repeat && Array.isArray(field(a)), "Repeat needs a list and cannot nest");
-          return [op, a, nodes(b, true, depth + 1)];
+          return [op, a, nodes(b, a as string, depth + 1)];
         case "when":
+        case "tone":
           expression(a, repeat);
           return [op, a, nodes(b, repeat, depth + 1)];
         case "heading":
@@ -119,9 +190,27 @@ export function parseDefinition(input: unknown): Definition {
           expression(a, repeat);
           expression(b, repeat);
           break;
+        case "chart": {
+          const columns = collection(a);
+          check(Array.isArray(b) && b.length === 2, "Chart needs a label and a number column");
+          const [label, amount] = b;
+          check(
+            (label === "id" || columnType(columns, label)) &&
+              columnType(columns, amount) === "number",
+            "Chart needs a label and a number column",
+          );
+          return [op, a, [label, amount]];
+        }
         case "input":
+        case "date":
+        case "time":
         case "checkbox": {
           const binding = Array.isArray(b) && b.length === 1 ? b[0] : b;
+          if (op === "checkbox" && typeof binding === "string" && binding.startsWith("$item.")) {
+            expression(a, repeat);
+            check(itemColumn(binding, repeat) === "boolean", "Checkbox needs a boolean column");
+            return [op, a, binding];
+          }
           if (op === "checkbox" && repeat && binding === "$item") {
             expression(a, repeat);
             return [op, a, binding];
@@ -129,7 +218,7 @@ export function parseDefinition(input: unknown): Definition {
           check(
             typeof a === "string" &&
               a.trim() &&
-              typeof field(binding) === (op === "input" ? "string" : "boolean"),
+              typeof field(binding) === (op === "checkbox" ? "boolean" : "string"),
             "Invalid binding for " + op,
           );
           return [op, a, binding];
@@ -144,7 +233,16 @@ export function parseDefinition(input: unknown): Definition {
           check(actions.length <= 12, "Too many actions");
           for (const action of actions) {
             const [kind, k, arg, ...rest] = tuple(action);
+            check(!rest.length, "Invalid action arguments");
+            if (recordActions.includes(kind)) {
+              const columns = collection(k);
+              if (kind === "delete") check(arg === undefined, "Delete takes no values");
+              else fields(arg, columns, repeat);
+              check(kind === "insert" || repeat === k, kind + " needs a repeat over " + k);
+              continue;
+            }
             const initial = field(k);
+            check(!columnsOf(k), "Use insert, update or delete for " + k);
             check(
               !rest.length && (kind === "toggle" ? arg === undefined : arg !== undefined),
               "Invalid action arguments",
@@ -172,7 +270,12 @@ export function parseDefinition(input: unknown): Definition {
 export function install(input: unknown, previous?: State, checked: App["checked"] = {}): App {
   const definition = parseDefinition(input);
   const state = { ...definition.state };
+  const collections = definition.collections ?? {};
   for (const [k, v] of Object.entries(previous ?? {})) {
+    if (Object.hasOwn(collections, k)) {
+      state[k] = restoreRows(v, collections[k], k);
+      continue;
+    }
     check(
       Object.hasOwn(state, k) && typeof v === typeof state[k] && value.safeParse(v).success,
       "Cannot remove or change the type of " + k,
