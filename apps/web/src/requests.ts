@@ -1,3 +1,4 @@
+import { resolveQuery } from "./liveQueries";
 import { resolveChecklist } from "./checklist";
 import type { Library } from "./library";
 import { resolveAction, type ActionResult } from "./liveActions";
@@ -11,7 +12,10 @@ export function requestsNewApp(text: string): boolean {
 
 export function resolveRequest(text: string, library: Library): ActionResult | null {
   const input = normalize(text);
-  const action = resolveChecklist(input, library) ?? resolveAction(input, library);
+  const action =
+    resolveChecklist(input, library) ??
+    resolveQuery(input, library) ??
+    resolveAction(input, library);
   if (action) return action;
   if (
     /^(?:give|award|add|take|subtract|deduct|remove)\b.*\b(?:points?|pts?)\b/.test(input) &&

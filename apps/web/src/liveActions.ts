@@ -1,6 +1,18 @@
 import { normalize } from "./commands";
-import { render, run, type Action, type App, type Control } from "@forma/runtime";
+import { run } from "@forma/runtime";
 import type { Entry, Library } from "./library";
+import {
+  GENERIC_UNITS,
+  choice,
+  describe,
+  exposed,
+  inScope,
+  qualify,
+  same,
+  values,
+  words,
+  type Candidate,
+} from "./liveValues";
 
 export type ActionResult = { message: string } | { message: string; library: Library };
 
@@ -8,10 +20,12 @@ export type ActionResult = { message: string } | { message: string; library: Lib
 const MAX_AMOUNT = 1000;
 const MAX_PRESSES = 100;
 
-type Request = { amount: number | null; target: string; unit?: string; implicit: boolean };
-type Step = { amount: number; actions: Action[]; scope: Control["scope"] };
-type Value = { key: string; label: string; names: string[]; steps: Step[] };
-type Candidate = { entry: Entry; value: Value };
+type Request = {
+  amount: number | null;
+  target: string;
+  unit?: string;
+  implicit: boolean;
+};
 
 /**
  * Recognises requests to change a named number, such as "Give Sarah five points", and
@@ -46,7 +60,7 @@ function act(found: Candidate[], request: Request, library: Library): ActionResu
   const options = touchable.length ? touchable : found;
   if (options.length > 1) {
     const names = options.map((c) => describe(c, library));
-    return { message: `Which one: ${names.slice(0, -1).join(", ")} or ${names.at(-1)}?` };
+    return { message: `Which one: ${choice(names)}?` };
   }
   const { entry, value } = options[0]!;
   const name = describe(options[0]!, library);
@@ -56,13 +70,17 @@ function act(found: Candidate[], request: Request, library: Library): ActionResu
   if (amount === null || !Number.isInteger(amount) || amount === 0)
     return { message: "Say a whole number to add or take away." };
   if (Math.abs(amount) > MAX_AMOUNT)
-    return { message: `I can change a value by at most ${MAX_AMOUNT} at once.` };
+    return {
+      message: `I can change a value by at most ${MAX_AMOUNT} at once.`,
+    };
   const plan = presses(
     value.steps.map((s) => s.amount),
     amount,
   );
   if (plan && plan.length > MAX_PRESSES)
-    return { message: `That needs more than ${MAX_PRESSES} presses, so I left ${name} alone.` };
+    return {
+      message: `That needs more than ${MAX_PRESSES} presses, so I left ${name} alone.`,
+    };
   if (!plan) {
     const steps = [...new Set(value.steps.map((s) => signed(s.amount)))].join(", ");
     return {
@@ -77,16 +95,24 @@ function act(found: Candidate[], request: Request, library: Library): ActionResu
       const button = exposed(app)
         .get(value.key)
         ?.steps.find((s) => s.amount === step);
-      if (!button) return { message: `${name} stopped accepting changes, so nothing changed.` };
+      if (!button)
+        return {
+          message: `${name} stopped accepting changes, so nothing changed.`,
+        };
       app = run(app, button.actions, button.scope);
     }
   } catch (e) {
-    return { message: `${name} couldn't be changed: ${e instanceof Error ? e.message : e}` };
+    return {
+      message: `${name} couldn't be changed: ${e instanceof Error ? e.message : e}`,
+    };
   }
   const next = { ...entry, app };
   return {
     message: `${name}: ${before} → ${app.state[value.key]}`,
-    library: { ...library, entries: library.entries.map((e) => (e.id === entry.id ? next : e)) },
+    library: {
+      ...library,
+      entries: library.entries.map((e) => (e.id === entry.id ? next : e)),
+    },
   };
 }
 
@@ -101,7 +127,6 @@ const WORD_NUMBER = String.raw`(?:a |one )?hundred|(?:${TENS.join("|")})(?:[ -](
 const NUM = String.raw`(\d+(?:\.\d+)?|${WORD_NUMBER}|an?)`;
 const MORE = String.raw`(?: more| extra)?`;
 const UNIT = String.raw`(?: ([a-z]+))?`;
-const GENERIC_UNITS = new Set(["point", "points", "pt", "pts"]);
 const QUANTIFIER = /^(?:everyone|everybody|all|each|every|both|others|the (?:rest|others))\b/;
 
 const FORMS: {
@@ -135,13 +160,23 @@ const IMPLICIT = new RegExp(String.raw`^(?:add|log|record) (?!an?\b)${NUM}${MORE
 
 function parse(input: string): Request | null {
   const implicit = IMPLICIT.exec(input);
-  if (implicit) return { amount: number(implicit[1]!), target: implicit[2]!, implicit: true };
+  if (implicit)
+    return {
+      amount: number(implicit[1]!),
+      target: implicit[2]!,
+      implicit: true,
+    };
   for (const { pattern, sign, read } of FORMS) {
     const match = pattern.exec(input);
     if (!match) continue;
     const [amount, target, unit] = read(match);
     const value = number(amount);
-    return { amount: value === null ? null : sign * value, target, unit, implicit: false };
+    return {
+      amount: value === null ? null : sign * value,
+      target,
+      unit,
+      implicit: false,
+    };
   }
   return null;
 }
@@ -163,157 +198,14 @@ function signed(n: number): string {
 
 // ---- Targets ----
 
-const FILLER = new Set([
-  "the",
-  "my",
-  "our",
-  "score",
-  "scores",
-  "points",
-  "total",
-  "count",
-  "tally",
-]);
-
-function words(text: string): string[] {
-  const all = text
-    .toLowerCase()
-    .replace(/['’]s\b/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()
-    .split(" ")
-    .filter(Boolean);
-  const kept = all.filter((w) => !FILLER.has(w) && !GENERIC_UNITS.has(w));
-  return kept.length ? kept : all;
-}
-
-function same(a: string[], b: string[]): boolean {
-  if (!a.length || a.length !== b.length) return false;
-  const plural = (x: string, y: string) => x === y || [x + "s", x + "es"].includes(y);
-  return a.every((w, i) =>
-    i === a.length - 1 ? plural(w, b[i]!) || plural(b[i]!, w) : w === b[i],
-  );
-}
-
-function live(library: Library): Entry[] {
-  return library.entries.filter((e) => !e.deleted);
-}
-
-/** Splits "sarah in game night" into a value phrase and the named app. */
-function qualify(
-  target: string,
-  library: Library,
-): { phrase: string; entries: Entry[] | null } | { message: string } {
-  const match = /^(.+) (?:in|on) (?:the )?(.+?)(?: app)?$/.exec(target);
-  if (match) {
-    const app = words(match[2]!);
-    const apps = live(library).filter((e) => same(words(e.name), app));
-    if (apps.length === 1) return { phrase: match[1]!, entries: apps };
-    if (apps.length > 1) return { message: `More than one app is called "${apps[0]!.name}".` };
-  }
-  return { phrase: target, entries: null };
-}
-
 /** Only search the whole library from Home. */
 function find(phrase: string, named: Entry[] | null, library: Library): Candidate[] {
   const query = words(phrase);
-  const search = (entries: Entry[]) =>
-    entries.flatMap((entry) =>
-      [...values(entry)]
-        .filter((value) => value.names.some((name) => same(words(name), query)))
-        .map((value) => ({ entry, value })),
-    );
-  if (named) return search(named);
-  const active = live(library).find((e) => e.id === library.active);
-  return search(active ? [active] : live(library));
-}
-
-function describe({ entry, value }: Candidate, library: Library): string {
-  return entry.id === library.active ? value.label : `${value.label} in ${entry.name}`;
-}
-
-// ---- Discovery ----
-
-/** A visible button whose only effect is adding a fixed whole number to one value. */
-function stepOf(control: Control): { key: string; amount: number } | null {
-  if (control.kind !== "button" || control.actions?.length !== 1 || control.scope?.list)
-    return null;
-  const [op, key, arg] = control.actions[0]!;
-  if ((op !== "increment" && op !== "decrement") || !Number.isInteger(arg) || arg === 0)
-    return null;
-  return { key, amount: op === "increment" ? (arg as number) : -(arg as number) };
-}
-
-function keyWords(key: string): string {
-  return key
-    .replace(/([a-z])([A-Z0-9])/g, "$1 $2")
-    .replace(/(\d)([a-zA-Z])/g, "$1 $2")
-    .replace(/_/g, " ")
-    .toLowerCase();
-}
-
-function textName(label: string): string {
-  return label
-    .replace(/[+-]?\d+(?:\.\d+)?/g, " ")
-    .replace(/[:=+]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/** Numbers the household can change by touch, named by their key and the text around them. */
-function exposed(app: App): Map<string, Value> {
-  const found = new Map<string, Value>();
-  const get = (key: string) => {
-    let value = found.get(key);
-    if (!value) {
-      value = { key, label: "", names: [keyWords(key)], steps: [] };
-      found.set(key, value);
-    }
-    return value;
-  };
-  function visit(controls: Control[]): { keys: Set<string>; texts: string[] } {
-    const keys = new Set<string>();
-    const texts: string[] = [];
-    for (const control of controls) {
-      if (control.children) {
-        const inner = visit(control.children);
-        inner.keys.forEach((k) => keys.add(k));
-        texts.push(...inner.texts);
-        continue;
-      }
-      const step = stepOf(control);
-      if (step) {
-        const value = get(step.key);
-        value.steps.push({ amount: step.amount, actions: control.actions!, scope: control.scope });
-        value.names.push(textName(control.label ?? ""));
-        keys.add(step.key);
-      } else if (control.kind === "text" || control.kind === "heading") {
-        const name = textName(control.label ?? "");
-        if (name) texts.push(name);
-      }
-    }
-    // Only a group whose buttons all change one value may name it, so a label never names a neighbour.
-    if (keys.size === 1) get([...keys][0]!).names.push(...texts);
-    return { keys, texts };
-  }
-  visit(render(app));
-  for (const value of found.values()) {
-    const text = value.names.slice(1).find((n) => words(n).length);
-    value.label = text ?? value.names[0]!.replace(/^\w/, (c) => c.toUpperCase());
-  }
-  return found;
-}
-
-function values(entry: Entry): Value[] {
-  const touchable = exposed(entry.app);
-  if (touchable.size === 1) [...touchable.values()][0]!.names.push(entry.name);
-  const hidden = Object.entries(entry.app.state)
-    .filter(([key, v]) => typeof v === "number" && !touchable.has(key))
-    .map(([key]): Value => {
-      const label = keyWords(key).replace(/^\w/, (c) => c.toUpperCase());
-      return { key, label, names: [label], steps: [] };
-    });
-  return [...touchable.values(), ...hidden];
+  return inScope(named, library).flatMap((entry) =>
+    values(entry)
+      .filter((value) => value.names.some((name) => same(words(name), query)))
+      .map((value) => ({ entry, value })),
+  );
 }
 
 /** Fewest presses of the available steps that add up to `amount`, or null. */

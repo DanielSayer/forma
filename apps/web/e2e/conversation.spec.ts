@@ -157,3 +157,30 @@ test("packing list checks and questions share touch state across reload and Home
   await expect(checks.nth(1)).toBeChecked();
   expect(requests).toBe(1);
 });
+test("questions read the live tie and lead from Home without saving or generating", async ({
+  page,
+}) => {
+  let requests = 0;
+  await page.route("**/api/generate", (route) => {
+    requests++;
+    return route.fulfill({ json: { definition: game, ms: 1 } });
+  });
+  await page.goto("/");
+  await ask(page, "Create a scoreboard");
+  await ask(page, "Pin this to Home");
+  await ask(page, "Go home");
+  const snapshot = () => page.evaluate(() => localStorage.getItem("forma.library.v1"));
+  const tied = await snapshot();
+  await ask(page, "Who is winning?");
+  const answer = page.getByRole("status").filter({ hasText: /Sarah/i });
+  await expect(answer).toContainText(/tie/i);
+  await expect(answer).toContainText(/Josh/i);
+  expect(await snapshot()).toBe(tied);
+  await ask(page, "Give Sarah five points");
+  await page.getByRole("button", { name: "+1", exact: true }).last().click();
+  const leading = await snapshot();
+  await ask(page, "Who's winning?");
+  await expect(answer).toContainText(/by 4/);
+  expect(await snapshot()).toBe(leading);
+  expect(requests).toBe(1);
+});

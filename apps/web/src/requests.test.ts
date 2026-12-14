@@ -32,3 +32,20 @@ test.each([
 ])("%s remains a generation request", (text) => {
   expect(resolveRequest(text, game)).toBeNull();
 });
+
+test("a historical question cannot be answered using today's counter", () => {
+  const water = createApp(
+    { entries: [], active: null, widgets: [], reminders: [] },
+    {
+      name: "Water",
+      state: { glasses: 7 },
+      view: [
+        ["text", "$glasses"],
+        ["button", "Drink", [["increment", "glasses", 1]]],
+      ],
+    },
+  );
+  const reply = resolveRequest("How many glasses did I have yesterday?", water);
+  expect(reply?.message).toMatch(/can't|cannot/i);
+  expect(reply?.message).not.toContain("7");
+});
