@@ -69,6 +69,22 @@ test("saved definitions keep their existing meaning", () => {
   expect(() => openApp(scoreboard)).toThrow("Too many arguments for when");
 });
 
+test("only numeric comparisons infer a missing prefix on a numeric field", () => {
+  const raw = {
+    name: "Batches",
+    state: { batches: 1, limit: 2 },
+    view: [
+      ["text", ["if", ["lt", "batches", "limit"], "batches", "Ready"]],
+      ["when", ["gte", "batches", 2], [["heading", "Finished"]]],
+      ["button", "Bake", [["increment", "batches", 1]]],
+    ],
+  };
+  const app = open(raw);
+  expect(labels(app)).toEqual(["batches", "Bake"]);
+  expect(labels(press(app, "Bake"))).toEqual(["Ready", "Finished", "Bake"]);
+  expect(() => openApp(raw)).toThrow("Expected a finite number");
+});
+
 test("currency, ordinary text and repeated items stay as written", () => {
   const app = open({
     name: "Shop",

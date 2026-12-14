@@ -100,7 +100,8 @@ export function parseDefinition(input: unknown): Definition {
  * The result is canonical, so saved definitions reopen through parseDefinition unchanged.
  */
 export function parseGeneratedDefinition(input: unknown): Definition {
-  return parse(input, true);
+  // Nested tuples pass through the schema by reference. Keep repairs local to this installation.
+  return parse(structuredClone(input), true);
 }
 function parse(input: unknown, generated: boolean): Definition {
   const result = base.safeParse(input);
@@ -174,7 +175,12 @@ function parse(input: unknown, generated: boolean): Definition {
         Object.hasOwn(operators, op) && args.length === operators[op as keyof typeof operators],
         "Invalid expression: " + op,
       );
-      args.forEach((a) => expression(a, repeat, depth + 1));
+      const numericComparison = generated && ["lt", "lte", "gt", "gte"].includes(op);
+      args.forEach((arg, index) => {
+        if (numericComparison && typeof arg === "string" && typeof state[arg] === "number")
+          e[index + 1] = "$" + arg;
+        expression(e[index + 1], repeat, depth + 1);
+      });
     } else check(scalar.safeParse(e).success, "Invalid literal");
   }
   function validateActions(actions: unknown[], repeat?: string): asserts actions is Action[] {
