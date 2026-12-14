@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { openApp, type Definition } from "@forma/runtime";
-import { storage as legacyKey } from "./revisions";
+
 import type { Entry, Library } from "./library";
 
+const legacyKey = "forma.prototype.v1";
 export const libraryKey = "forma.library.v1";
 export const historyLimit = 5;
 
@@ -76,7 +77,7 @@ function migrate(raw: string): Library {
     deleted: false,
   };
   // No snapshot: the library key stays empty until the first save, so the legacy key is never touched.
-  return { entries: [entry], widgets: [], reminders: [], active: entry.id };
+  return { legacySnapshot: raw, entries: [entry], widgets: [], reminders: [], active: entry.id };
 }
 
 const empty = (): Library => ({ entries: [], widgets: [], reminders: [], active: null });
@@ -96,7 +97,10 @@ export function loadLibrary(): Library {
 export function saveLibrary(current: Library, next: Library): Library {
   if (current.problem) throw Error("Saved apps are unreadable. Retry loading before saving.");
   const before = localStorage.getItem(libraryKey);
-  if (before !== (current.snapshot ?? null))
+  if (
+    before !== (current.snapshot ?? null) ||
+    (before === null && localStorage.getItem(legacyKey) !== (current.legacySnapshot ?? null))
+  )
     throw Error("Your apps changed in another tab. Reload to see the latest data.");
   const snapshot = serialize(next);
   stored.parse(JSON.parse(snapshot));
@@ -109,5 +113,5 @@ export function saveLibrary(current: Library, next: Library): Library {
     // setItem is atomic. A compensating write could overwrite another tab.
     throw Error("Forma couldn’t save your apps. Free up browser storage and try again.");
   }
-  return { ...next, snapshot, problem: undefined };
+  return { ...next, snapshot, legacySnapshot: undefined, problem: undefined };
 }

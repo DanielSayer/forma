@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { run } from "@forma/runtime";
-import { edit, save, storage as legacyKey } from "./revisions";
+import { edit } from "./revisions";
 import { createApp, editApp, loadLibrary, saveLibrary, type Library } from "./library";
 import { libraryKey } from "./libraryStorage";
 
+const legacyKey = "forma.prototype.v1";
 class FakeStorage {
   items = new Map<string, string>();
   failWrites = false;
@@ -34,14 +35,19 @@ const tracker = {
 };
 
 function savedLegacyApp() {
-  let revision = save({ app: null, version: 0 }, edit({ app: null, version: 0 }, tracker));
+  const revision = edit({ app: null, version: 0 }, tracker);
   const app = run(revision.app!, [
     ["set", "glasses", 3],
     ["insert", "drinks", { size: 250 }],
   ]);
-  revision = save(revision, { ...revision, app });
+
   const extended = { ...tracker, state: { glasses: 0, goal: 8 } };
-  return save(revision, edit(revision, extended));
+  const next = edit({ ...revision, app }, extended);
+  store.setItem(
+    legacyKey,
+    JSON.stringify({ format: 1, version: next.version, previous: next.previous, ...next.app }),
+  );
+  return next;
 }
 
 test("legacy app migrates with data and previous definition without touching the old key", () => {
@@ -129,4 +135,14 @@ test("a concurrent save during a failed write is never reverted", () => {
   });
   expect(() => saveLibrary(lib, lib)).toThrow();
   expect(loadLibrary().entries).toHaveLength(2);
+});
+
+test("migration refuses to shadow a newer Phase 1 save", () => {
+  savedLegacyApp();
+  const stale = loadLibrary();
+  const latest = JSON.parse(store.getItem(legacyKey)!);
+  latest.state.glasses = 8;
+  store.setItem(legacyKey, JSON.stringify(latest));
+  expect(() => saveLibrary(stale, stale)).toThrow("Reload");
+  expect(loadLibrary().entries[0].app.state.glasses).toBe(8);
 });

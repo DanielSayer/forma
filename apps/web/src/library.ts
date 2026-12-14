@@ -21,6 +21,7 @@ export type Library = {
   reminders: Reminder[];
   active: string | null;
   snapshot?: string;
+  legacySnapshot?: string;
   problem?: string;
 };
 
