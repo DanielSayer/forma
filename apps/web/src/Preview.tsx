@@ -1,3 +1,4 @@
+import { checkmarks } from "./checkmarks";
 import { openApp, render, run, type App, type Control } from "@forma/runtime";
 import { Check, Plus } from "lucide-react";
 import { Button } from "./ui/button";
@@ -150,14 +151,5 @@ export function Preview({
       </div>
       <div className="stack contents-area">{controls.map(control)}</div>
     </section>
-  );
-}
-function checkmarks(nodes: Control[]): Control[] {
-  return nodes.flatMap((node) =>
-    node.children
-      ? checkmarks(node.children)
-      : node.kind === "checkbox" && node.scope?.list
-        ? [node]
-        : [],
   );
 }

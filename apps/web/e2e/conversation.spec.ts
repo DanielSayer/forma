@@ -108,3 +108,52 @@ test("an unsupported action cannot silently rewrite a tool", async ({ page }) =>
   expect(requests).toHaveLength(1);
   await expect(page.getByText("0", { exact: true })).toHaveCount(2);
 });
+test("packing list checks and questions share touch state across reload and Home", async ({
+  page,
+}) => {
+  let requests = 0;
+  const definition = {
+    name: "Packing",
+    state: { items: ["Hat", "Shoes", "Water bottle"] },
+    view: [
+      [
+        "repeat",
+        "items",
+        [
+          [
+            "row",
+            [
+              ["text", "$item"],
+              ["checkbox", "Packed", "$item"],
+            ],
+          ],
+        ],
+      ],
+    ],
+  };
+  await page.route("**/api/generate", (route) => {
+    requests++;
+    return route.fulfill({ json: { definition, ms: 1 } });
+  });
+  await page.goto("/");
+  await ask(page, "Make a packing list");
+  const checks = page.getByRole("checkbox");
+  await checks.first().check();
+  await ask(page, "Check off shoes");
+  await expect(checks.nth(1)).toBeChecked();
+  await ask(page, "Check off shoes");
+  await expect(checks.nth(1)).toBeChecked();
+  await ask(page, "Pin this to Home");
+  await ask(page, "Go home");
+  await page.reload();
+  await expect(checks.first()).toBeChecked();
+  await expect(checks.nth(1)).toBeChecked();
+  await ask(page, "What's left?");
+  const answer = page.locator(".notice[role=status]");
+  await expect(answer).toContainText("Water bottle");
+  await expect(answer).not.toContainText(/Hat|Shoes/i);
+  await ask(page, "Uncheck Hat");
+  await expect(checks.first()).not.toBeChecked();
+  await expect(checks.nth(1)).toBeChecked();
+  expect(requests).toBe(1);
+});
