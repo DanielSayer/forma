@@ -4,6 +4,8 @@ Forma is a browser prototype for a voice-first Android launcher. Describe a tool
 
 The goal is to turn an ordinary Android tablet or phone into a home screen people can change by talking to it. They can describe a tool they need, use it by voice or touch, and change how it works later without losing their data.
 
+Read the [Forma North Star](docs/north-star.md) for the product direction, acceptance scenarios and delivery priorities.
+
 ## Run the prototype
 
 Use Node.js 26 and pnpm 11.21.0. Select the provider or model name in the header to open **AI settings**.

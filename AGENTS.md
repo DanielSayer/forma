@@ -1,6 +1,6 @@
 # Working on Forma
 
-These guidelines apply across the repository.
+These guidelines apply across the repository. Read the [Forma North Star](docs/north-star.md) before product work. Identify the user request this change completes and verify the observable result.
 
 ## Commits
 
