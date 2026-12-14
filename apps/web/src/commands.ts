@@ -14,10 +14,6 @@ export type Command =
 type Failure = Extract<Command, { type: "error" }>;
 type Parser = (input: string, library: Library) => Command | null;
 
-/**
- * Recognises app-management phrases. `null` means the text is not a command and
- * should go to the generation provider as a create or edit request.
- */
 export function parseCommand(text: string, library: Library): Command | null {
   const input = normalize(text);
   if (!input) return null;
@@ -42,7 +38,7 @@ const DEICTIC =
 const SIZES: Size[] = ["small", "medium", "large"];
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text
     .toLowerCase()
     .replace(/[’‘]/g, "'")

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { loadLibrary, saveLibrary, createApp, editApp, type Library } from "./library";
 import { parseCommand, type Command } from "./commands";
+import { resolveRequest } from "./requests";
 import { applyCommand, showDue } from "./environment";
 import { pinnedWidgets } from "./home-model";
 import { Home } from "./Home";
@@ -118,7 +119,24 @@ export function Prototype() {
       }
       return;
     }
-    if (!source.ready) return;
+    setNotice("");
+    try {
+      const action = resolveRequest(prompt.trim(), library);
+      if (action) {
+        if ("library" in action) commit(action.library);
+        setError("");
+        setNotice(action.message);
+        setPrompt("");
+        return;
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not complete that action.");
+      return;
+    }
+    if (!source.ready) {
+      setError("Connect a provider to create or edit an app.");
+      return;
+    }
     const create =
       /^(?:please )?(?:create|build|make|start) (?:me )?(?:a |an )?(?:new |another |separate )?(?:app|tool)\b/i.test(
         prompt.trim(),
@@ -254,7 +272,7 @@ export function Prototype() {
             </fieldset>
           ) : (
             <div className="intro">
-              <h2>What would you like to build?</h2>
+              <h2>What would you like me to do?</h2>
             </div>
           )}
           {!focus && revision && (
@@ -308,7 +326,7 @@ export function Prototype() {
                 aria-label="Prompt"
                 placeholder={
                   app
-                    ? "Ask Forma to make a change…"
+                    ? "Ask a question, use this app or change it…"
                     : empty
                       ? "Describe your app…"
                       : "Create an app or ask Forma…"
@@ -330,8 +348,8 @@ export function Prototype() {
                 className="send"
                 size="icon-lg"
                 type="submit"
-                disabled={!prompt.trim() || busy || (!command && !source.ready)}
-                aria-label={app ? "Apply changes" : "Build app"}
+                disabled={!prompt.trim() || busy || (empty && !command && !source.ready)}
+                aria-label={empty ? "Build app" : "Send request"}
               >
                 {busy ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
               </Button>

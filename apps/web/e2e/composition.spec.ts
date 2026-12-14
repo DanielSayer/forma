@@ -107,9 +107,9 @@ test("a list can be edited locally on a narrow screen and cleared explicitly", a
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "New app" }).click();
-  await expect(page.getByLabel("Build app")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Clock" })).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Build app")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Clock" })).toBeVisible();
 });
 
 test("a generated row checkbox keeps its selection when adding another item and reloading", async ({
