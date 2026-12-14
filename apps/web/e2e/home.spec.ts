@@ -30,7 +30,7 @@ async function generate(page: Page, prompt: string) {
   await page.getByRole("button", { name: "Home", exact: true }).click();
 }
 
-test.use({ locale: "en-GB", timezoneId: "Europe/London" });
+test.use({ locale: "en-GB", timezoneId: "Europe/London", hasTouch: true });
 
 test("a tablet keeps the pinned value, action, launcher and assistant in reach", async ({
   page,
@@ -51,8 +51,9 @@ test("a tablet keeps the pinned value, action, launcher and assistant in reach",
   await page.getByRole("button", { name: "Done" }).click();
 
   const widget = page.getByRole("listitem", { name: "Stitches widget" });
-  await widget.getByRole("button", { name: "Knit" }).click();
-  await widget.getByRole("button", { name: "Knit" }).click();
+  const knit = widget.getByRole("button", { name: "Knit" });
+  await knit.tap();
+  await knit.tap();
   await expect(widget.getByText("2", { exact: true })).toBeVisible();
   await expect(widget.getByRole("toolbar")).toHaveCount(0);
 
@@ -67,6 +68,15 @@ test("a tablet keeps the pinned value, action, launcher and assistant in reach",
     await expect(target).toBeInViewport({ ratio: 1 });
   }
 
+  const value = widget.getByText("2", { exact: true });
+  expect(
+    await value.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+  ).toBeGreaterThanOrEqual(36);
+  for (const target of [knit, widget.getByRole("button", { name: "Expand Stitches" })]) {
+    const box = await target.boundingBox();
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+  }
+
   for (const name of [/AI settings/, /Inspector/]) {
     await page.getByRole("button", { name }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
@@ -77,6 +87,42 @@ test("a tablet keeps the pinned value, action, launcher and assistant in reach",
   await expect(page.getByRole("heading", { level: 2, name: "Stitches" })).toBeVisible();
   await expect(page.getByText("2", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Clock" })).toHaveCount(0);
+});
+
+test("a long phone checklist keeps its progress and expand control in reach", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const name = "Packing list for our family camping trip to the mountains this summer";
+  await build(page, [
+    {
+      name,
+      state: {
+        items: ["Socks", "Shoes", "Towel", "Hat", "Swimmers", "Sunglasses", "Sunscreen", "Keys"],
+      },
+      view: [["repeat", "items", [["checkbox", "$item", "$item"]]]],
+    },
+  ]);
+  await page.goto("/");
+  await generate(page, "Create a packing list");
+  await page.getByRole("button", { name: "Edit Home" }).tap();
+  await page.getByRole("button", { name: "Pin " + name + " to Home" }).tap();
+  await page.getByRole("button", { name: "Done" }).tap();
+  await page.reload();
+
+  const widget = page.getByRole("listitem", { name: name + " widget" });
+  await expect(widget.getByRole("checkbox", { name: "Socks" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Edit Home" })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const keys = page.getByRole("checkbox", { name: "Keys" });
+  await keys.evaluate((el) => el.scrollIntoView({ block: "nearest" }));
+  await keys.tap();
+  await expect(keys).toBeChecked();
+  const expand = widget.getByRole("button", { name: "Expand " + name });
+  await expect(expand).toBeInViewport({ ratio: 1 });
+  await expect(widget.getByText("1 of 8 completed")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByLabel("Prompt")).toBeInViewport({ ratio: 1 });
+  await expand.tap();
+  await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
+  await expect(keys).toBeChecked();
 });
 
 test("widgets reorder, resize and unpin with touch-sized controls at 320px", async ({ page }) => {
