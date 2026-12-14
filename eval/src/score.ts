@@ -27,9 +27,9 @@ export function score(
 ): Score {
   const extracted = extract(provider, reply);
   if (!("definition" in extracted)) return extracted;
-  const { definition } = extracted;
+  let definition;
   try {
-    rt.parseDefinition(definition);
+    definition = rt.parseDefinition(extracted.definition);
   } catch (e) {
     return { valid: false, failed: "structure", reason: (e as Error).message };
   }

@@ -74,7 +74,9 @@ export async function start(repo: string): Promise<Endpoint> {
   return {
     runtime: {
       ...(index as unknown as Runtime),
-      parseDefinition: definition.parseDefinition as (input: unknown) => unknown,
+      parseDefinition: (definition.parseGeneratedDefinition ?? definition.parseDefinition) as (
+        input: unknown,
+      ) => unknown,
     },
     async generate(body) {
       const started = performance.now();
