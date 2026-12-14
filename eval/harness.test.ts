@@ -14,7 +14,8 @@ const dir = pathToFileURL(
   resolve(import.meta.dirname, process.env.FORMA_EVAL_RUNTIME ?? "../packages/runtime/src"),
 ).href;
 const { openApp, render, run } = await import(/* @vite-ignore */ `${dir}/execute.ts`);
-const { parseDefinition } = await import(/* @vite-ignore */ `${dir}/definition.ts`);
+const definitions = await import(/* @vite-ignore */ `${dir}/definition.ts`);
+const parseDefinition = definitions.parseGeneratedDefinition ?? definitions.parseDefinition;
 const runtime = { openApp, render, run, parseDefinition } as unknown as Runtime & {
   parseDefinition(input: unknown): unknown;
 };
@@ -52,6 +53,27 @@ describe("suite", () => {
 });
 
 describe("scoring", () => {
+  test.skipIf(!definitions.parseGeneratedDefinition)(
+    "scores generated labels as the browser displays them",
+    () => {
+      const test: Case = {
+        id: "counter",
+        category: "create",
+        prompt: "Count cups",
+        steps: [{ click: "Pour" }, { see: "Cups: 1" }],
+      };
+      const reply = ok({
+        name: "Tea",
+        state: { cups: 0 },
+        view: [
+          ["text", "Cups: $cups"],
+          ["button", "Pour", [["increment", "cups", 1]]],
+        ],
+      });
+      expect(score(runtime, test, "ollama", reply)).toMatchObject({ valid: true, behaved: true });
+    },
+  );
+
   test("a valid app whose minus button adds is a behaviour failure, not a validity failure", () => {
     const wrong = structuredClone(references["two-teams"]) as { view: unknown[][] };
     const blue = wrong.view[1][1] as unknown[][];

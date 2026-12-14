@@ -8,6 +8,7 @@ import {
   type Row,
   type Scalar,
 } from "./records";
+import { display, expandWhen, expressionDepth } from "./generated";
 
 const scalar = z.union([z.string().max(2000), z.number(), z.boolean()]);
 const value = z.union([scalar, z.array(scalar).max(200)]);
@@ -64,6 +65,8 @@ const operators = {
   eq: 2,
   gt: 2,
   lt: 2,
+  gte: 2,
+  lte: 2,
   and: 2,
   or: 2,
   contains: 2,
@@ -90,6 +93,17 @@ function tuple(raw: unknown): View {
   return raw as View;
 }
 export function parseDefinition(input: unknown): Definition {
+  return parse(input, false);
+}
+/**
+ * Parses model output, also accepting else branches and state references embedded in labels.
+ * The result is canonical, so saved definitions reopen through parseDefinition unchanged.
+ */
+export function parseGeneratedDefinition(input: unknown): Definition {
+  // Nested tuples pass through the schema by reference. Keep repairs local to this installation.
+  return parse(structuredClone(input), true);
+}
+function parse(input: unknown, generated: boolean): Definition {
   const result = base.safeParse(input);
   if (!result.success)
     throw Error(
@@ -106,6 +120,7 @@ export function parseDefinition(input: unknown): Definition {
     state[list] = [];
   }
   let budget = 400;
+  const label = (e: unknown) => (generated ? display(e) : e);
   function field(k: unknown): Value {
     check(typeof k === "string" && Object.hasOwn(state, k), "Unknown state field: " + String(k));
     return state[k];
@@ -136,7 +151,7 @@ export function parseDefinition(input: unknown): Definition {
     }
   }
   function expression(e: unknown, repeat?: string, depth = 0) {
-    check(depth < 12 && --budget >= 0, "Expression too complex");
+    check(depth < expressionDepth && --budget >= 0, "Expression too complex");
     if (typeof e === "string" && e.startsWith("$item.")) {
       itemColumn(e, repeat);
     } else if (typeof e === "string" && e.startsWith("$")) {
@@ -160,7 +175,12 @@ export function parseDefinition(input: unknown): Definition {
         Object.hasOwn(operators, op) && args.length === operators[op as keyof typeof operators],
         "Invalid expression: " + op,
       );
-      args.forEach((a) => expression(a, repeat, depth + 1));
+      const numericComparison = generated && ["lt", "lte", "gt", "gte"].includes(op);
+      args.forEach((arg, index) => {
+        if (numericComparison && typeof arg === "string" && typeof state[arg] === "number")
+          e[index + 1] = "$" + arg;
+        expression(e[index + 1], repeat, depth + 1);
+      });
     } else check(scalar.safeParse(e).success, "Invalid literal");
   }
   function validateActions(actions: unknown[], repeat?: string): asserts actions is Action[] {
@@ -192,7 +212,8 @@ export function parseDefinition(input: unknown): Definition {
       Array.isArray(children) && children.length && depth < 10,
       "Expected a non-empty list of views within depth limit",
     );
-    return children.map((child): View => {
+    const expanded = generated ? children.flatMap(expandWhen) : children;
+    return expanded.map((child): View => {
       check(--budget >= 0, "Too many components");
       const node = tuple(child);
       const [op, a, b, ...extra] = node;
@@ -221,14 +242,11 @@ export function parseDefinition(input: unknown): Definition {
           expression(a, repeat);
           return [op, a, nodes(b, repeat, depth + 1)];
         case "heading":
-        case "text":
-          if (b !== undefined) {
-            const joined = ["concat", a, b];
-            expression(joined, repeat);
-            return [op, joined];
-          }
-          expression(a, repeat);
-          break;
+        case "text": {
+          const content = label(b === undefined ? a : ["concat", a, b]);
+          expression(content, repeat);
+          return [op, content];
+        }
         case "progress":
           expression(a, repeat);
           expression(b, repeat);
@@ -267,7 +285,8 @@ export function parseDefinition(input: unknown): Definition {
           return [op, a, binding];
         }
         case "button": {
-          expression(a, repeat);
+          const caption = label(a);
+          expression(caption, repeat);
           check(
             Array.isArray(b) && b.length > 0 && b.length <= 12,
             "Button needs a list of actions",
@@ -275,7 +294,7 @@ export function parseDefinition(input: unknown): Definition {
           const actions = Array.isArray(b[0]) ? [...b, ...extra] : [b, ...extra];
           check(actions.length <= 12, "Too many actions");
           validateActions(actions, repeat);
-          return [op, a, actions];
+          return [op, caption, actions];
         }
         default:
           throw Error("Unknown component: " + op);

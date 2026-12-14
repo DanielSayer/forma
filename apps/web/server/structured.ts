@@ -14,6 +14,8 @@ const expression: z.ZodType<Expression> = z.union([
       "eq",
       "gt",
       "lt",
+      "gte",
+      "lte",
       "and",
       "or",
       "contains",
@@ -118,6 +120,7 @@ const response = schema.extend({
 export const format = zodTextFormat(schema, "forma_app");
 export const directions = `Compose a working app using only the schema. Return a complete definition. Use concise labels and no sample data unless requested. The title is automatic.
 State keys are unique simple identifiers starting with a letter, excluding item and index. Every referenced key must exist. Use literal keys for field, repeat, target, toggle, list, delete and chart. Values starting with $ read state, e.g. "$count". All other strings are literals. Use concat for dynamic text. Expressions take two arguments except not, len and number (one), if (condition, then, else), now and today (none). sum takes a literal collection key and number column, e.g. sum("expenses","amount") without $. number converts text. now is an ISO timestamp, today is local YYYY-MM-DD and daysBetween(start,end) counts whole days between dates.
+gt, lt, gte (at least) and lte (at most) compare numbers. Use gte or lte for inclusive thresholds such as reaching a goal. concat joins exactly two values; nest it for more parts. Show changing counts and totals as text with concat and give progress numeric value and max expressions. when shows its children only while its condition holds; for an alternative add a second when with the opposite condition. if only chooses between two values inside an expression. When reaching a limit should stop further changes, put the controls that change it inside a when with the opposite condition.
 Use nonempty children and actions. Input binds text even for numeric entry. Convert with number on save. Guard number and daysBetween against blank inputs using if or when. Checkbox binds a boolean. Date and time controls bind text fields holding YYYY-MM-DD or HH:MM. Repeat iterates a flat list with $item and zero-based $index, no nested repeats. Inside a collection repeat, bind a checkbox field to "$item.booleanColumn" to edit it. Only inside scalar repeat, a checkbox can have label and field "$item" to track per-row selection. Remove by index. Actions run sequentially. Read input before clearing it.
 For structured records such as entries, logs or history, declare a collection with typed columns. Its key becomes a list starting empty; do not also declare it in state. Each record gets an automatic text id, so never add an id column. Repeating a collection exposes "$item.column" and "$item.id". insert adds a record with a value for every column; record history by inserting. update changes the given columns and delete removes the record, both only inside a repeat of that collection where they target the current record. Charts plot a collection with a text label column and a number value column. Tone emphasises its children when the condition is true and shows them plainly otherwise.
 For several screens use a text state field such as screen, when blocks comparing it and buttons that set it. Schedules repeat at intervals of everySeconds (1 to 86400 whole seconds) while the app is visible; use them for timers and periodic updates, and leave schedules empty otherwise.

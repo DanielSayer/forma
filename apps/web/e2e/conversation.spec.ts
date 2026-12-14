@@ -184,3 +184,59 @@ test("questions read the live tie and lead from Home without saving or generatin
   expect(await snapshot()).toBe(leading);
   expect(requests).toBe(1);
 });
+
+test("generated rules use live scores after a win-by-ten edit and reload", async ({ page }) => {
+  const requests: string[] = [];
+  await page.route("**/api/generate", (route) => {
+    requests.push(route.request().postDataJSON().prompt);
+    const margin = requests.length === 1 ? 1 : 10;
+    const wins = (a: string, b: string) => [
+      "and",
+      ["gte", a, 100],
+      ["gte", ["sub", "$" + a, "$" + b], margin],
+    ];
+    const sarah = wins("sarah", "josh");
+    const josh = wins("josh", "sarah");
+    const definition = {
+      ...game,
+      view: [
+        ["text", "Sarah: $sarah"],
+        ["text", "Josh: $josh"],
+        [
+          "when",
+          ["or", sarah, josh],
+          [["heading", ["if", sarah, "Sarah wins", "Josh wins"]]],
+          [
+            ["button", "Sarah +1", [["increment", "sarah", 1]]],
+            ["button", "Josh +1", [["increment", "josh", 1]]],
+          ],
+        ],
+      ],
+    };
+    return route.fulfill({ json: { raw: JSON.stringify(definition), ms: 1 } });
+  });
+  await page.goto("/");
+  await ask(page, "Make a scoreboard for Sarah and Josh. First to 100 wins.");
+  await page.getByRole("button", { name: "Sarah +1" }).click();
+  await ask(page, "Give Sarah five points");
+  await expect(page.getByText("Sarah: 6", { exact: true })).toBeVisible();
+  await ask(page, "Give Josh 95 points");
+  await ask(page, "Actually, win by ten");
+  await page.reload();
+  await ask(page, "Give Sarah 94 points");
+  await expect(page.getByText("Sarah: 100")).toBeVisible();
+  await expect(page.getByText("Josh: 95")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sarah +1" })).toBeVisible();
+  await ask(page, "Who's winning?");
+  await expect(page.getByText(/Sarah leads by 5/)).toBeVisible();
+  await ask(page, "Give Sarah five points");
+  await expect(page.getByRole("heading", { name: "Sarah wins" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sarah +1" })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("Sarah: 105")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sarah wins" })).toBeVisible();
+  expect(requests).toEqual([
+    "Make a scoreboard for Sarah and Josh. First to 100 wins.",
+    "Actually, win by ten",
+  ]);
+});

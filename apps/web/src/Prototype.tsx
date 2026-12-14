@@ -21,7 +21,7 @@ import { applyCommand, showDue } from "./environment";
 import { pinnedWidgets } from "./home-model";
 import { Home } from "./Home";
 import { LibraryView } from "./LibraryView";
-import { type App } from "@forma/runtime";
+import { parseGeneratedDefinition, type App } from "@forma/runtime";
 import { useSchedules } from "./useSchedules";
 import { Preview } from "./Preview";
 import { useProvider } from "./Provider";
@@ -158,7 +158,7 @@ export function Prototype() {
         if (source.provider === "chatgpt") source.retry();
         throw Error(data.error ?? "Generation failed. Try again.");
       }
-      const definition = data.definition ?? JSON.parse(data.raw);
+      const definition = parseGeneratedDefinition(data.definition ?? JSON.parse(data.raw));
       commit(target ? editApp(library, target.id, definition) : createApp(library, definition));
       setResult(data);
       setPrompt("");
