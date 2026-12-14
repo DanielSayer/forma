@@ -233,7 +233,8 @@ export function run(app: App, actions: Action[], scope: Scope = {}): App {
         state[key] = !before;
         break;
       case "increment":
-        state[key] = number(before) + number(arg);
+      case "decrement":
+        state[key] = number(before) + (op === "increment" ? number(arg) : -number(arg));
         break;
       case "append":
         if (!Array.isArray(before) || Array.isArray(arg)) throw Error("Expected a single item");

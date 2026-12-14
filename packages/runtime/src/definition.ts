@@ -176,13 +176,10 @@ export function parseDefinition(input: unknown): Definition {
       }
       const initial = field(k);
       check(!columnsOf(k), "Use insert, update or delete for " + k);
-      check(
-        !rest.length && (kind === "toggle" ? arg === undefined : arg !== undefined),
-        "Invalid action arguments",
-      );
+      check(kind === "toggle" ? arg === undefined : arg !== undefined, "Invalid action arguments");
       check(
         kind === "set" ||
-          (kind === "increment" && typeof initial === "number") ||
+          (["increment", "decrement"].includes(kind) && typeof initial === "number") ||
           (kind === "toggle" && typeof initial === "boolean") ||
           (["append", "remove"].includes(kind) && Array.isArray(initial)),
         "Invalid action: " + kind,

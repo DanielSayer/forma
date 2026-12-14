@@ -38,7 +38,7 @@ const values = z.array(z.strictObject({ column: z.string(), value: expression })
 const action = z.union([
   z.strictObject({ toggle: key }),
   z.strictObject({
-    action: z.enum(["set", "increment", "append", "remove"]),
+    action: z.enum(["set", "increment", "decrement", "append", "remove"]),
     target: key,
     value: expression,
   }),
