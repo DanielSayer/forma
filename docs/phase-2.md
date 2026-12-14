@@ -1,0 +1,35 @@
+# Phase 2 personal library
+
+## Everyday use
+
+Describe a new tool on Home or in Library. In an open app, the same input edits its definition. Choose **New app** first to create another tool. The existing model receives the prompt and, for edits, only the current definition. Generation still requires the development server and the selected provider. The [Phase 1 measurements](phase-1.md) describe its limitations.
+
+Open an app and choose **Pin to Home**, or choose **Edit Home** to arrange widgets. Each app has at most one widget. The widget presents the same controls in a limited, scrollable space. Sizes affect the available height and, on wider screens, the number of columns occupied. Reordering changes reading order across screen sizes.
+
+In Library, expand **Manage** to rename, duplicate, delete or inspect versions. A duplicate starts with a copy of current data and its own history. Restore a definition to change behaviour while keeping compatible values, records and added columns. Five earlier definitions are retained. **Undo edit** returns to the last definition once. Deleted apps retain their data until browser storage is cleared. Restoring one leaves its widget and weekly schedule off.
+
+## Local conversation
+
+Try these with a tool named Points.
+
+- "Open Points" or "Go home"
+- "Pin this to Home" while Points is open
+- "Make the Points widget large" or "Move the Points widget first"
+- "Undo the last edit" while Points is open
+- "Show Points every Friday at 5pm" or "Cancel the schedule for Points"
+
+These are local English commands. Use a name or refer to the open app with "this". A duplicate name requires choosing an app in Library or renaming one. Use **Manage** for deletion. Say "widget" when moving or resizing from inside an app. Other text goes to the selected generation provider as a creation or edit request, so check which app is open before submitting. A short reply like "5pm" does not carry over a prior request. Repeat the full command with the time.
+
+## Time and storage
+
+An app's interval actions run while its full view or widget is on screen in a visible browser tab. Hiding the page skips ticks. Leaving the visible set or reloading restarts the interval on return. Generation and errors pause timers. Weekly openings use the device's local weekday and minute. Each app can have one weekly opening. Matching the minute records the date and opens the app in one save, preventing another opening on reload in that minute. There is no background service, notification or catch-up.
+
+The first successful library write creates `forma.library.v1`. Until then, Forma reads the old `forma.prototype.v1` save if present. It leaves that original untouched. The library is one local storage value per browser profile and origin. A failed write leaves the previous snapshot in place. Unreadable saves block changes. Reload a stale tab before entering more data. The snapshot check catches outdated writes but cannot make simultaneous writes across tabs transactional. Use one tab for active changes. Clearing browser storage removes the library. There is no account sync or external backup.
+
+## Verification on 14 December 2026
+
+The final pnpm check passed formatting, lint, 173 Vitest tests, type checking and production build. All 22 Playwright tests passed.
+
+Three independent Chromium reviews used synthetic provider responses in isolated contexts. They covered Phase 1 checkmarks and records, multiple apps, stale tabs, storage failures, rollback and restore, Home controls at 320, 375, 768 and 1280 pixels, focus mode, conversational editing, ambiguous times and weekly opening and cancellation. A review found the prompt overlapping launchers. A regression test reproduced it and passed after separating the scrolling area from the prompt. Follow-up screenshots at 320 and 768 pixels showed the launcher labels above the input.
+
+One separate live Ollama gpt-oss:20b request created a lap counter in 28.637 seconds as reported by the generator. After adding one lap and pinning the app, the widget showed 1 on reload. This single trial gives no reliability estimate. No live ChatGPT or OpenAI API requests were tested.

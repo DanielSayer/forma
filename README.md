@@ -15,7 +15,7 @@ pnpm dev
 
 Open the local URL printed by Vite. Enter submits a request and Shift+Enter inserts a line break. Interact with the generated controls, then describe a change. **Inspector** shows live state, the accepted definition, raw model output, token counts and model request time. The first request may take over a minute to load the model.
 
-One app is saved in local storage per browser origin. **Undo edit** restores the last definition and keeps data entered since the edit. Timers run while the app is visible and restart on reload. **New app** asks before deleting it. Generation uses the local Vite development server and is unavailable in the static build.
+Forma saves a personal library in this browser origin. **New app** returns to the creation prompt and keeps existing apps. **Home** shows launchers and live widgets. **Library** lets you search, rename, duplicate, recover deleted apps and restore earlier versions. **Undo edit** keeps data entered since the edit. See [Phase 2](docs/phase-2.md) for local commands and storage limits. Generation uses the local Vite development server and is unavailable in the static build.
 
 ### Providers
 

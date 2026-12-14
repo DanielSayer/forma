@@ -29,7 +29,7 @@ The ChatGPT plan and API key paths share a streaming Responses API client. Only 
 
 The runtime checks the structure, field references and supported operations, then evaluates the visible view before accepting the result. Existing state keys must remain present with compatible types. Their current values take precedence over generated defaults. Adding a field is supported. Renaming fields, migrating data and changing live values by prompt are outside this experiment.
 
-React renders evaluated controls. Buttons execute ordered actions against a copy of the state. Only a successful render and storage write replace the working app. The browser stores the definition, its revision number, live state, scalar checkmarks and one previous definition in a single local storage value. Legacy saves start at revision 1. Undo restores the previous behaviour while retaining the latest values, including any added fields and columns. A new edit replaces the undo point. Reset requires confirmation.
+React renders evaluated controls. Buttons execute ordered actions against a copy of the state. Only a successful render and storage write replace the working app. The browser saves a versioned [library](phase-2.md) in one local storage write. Each entry owns its definition, revision, live values, checkmarks and history. Widgets and weekly schedules reference entries by ID. Undo restores behaviour while retaining the latest values, including added fields and columns.
 
 ### Records and derived values
 
