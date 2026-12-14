@@ -55,3 +55,20 @@ test("unreadable saved data cannot be overwritten by a new prompt", async ({ pag
   await page.getByText("Retry", { exact: true }).click();
   expect(await page.evaluate(() => localStorage.getItem("forma.prototype.v1"))).toBe("broken");
 });
+
+test("an older tab cannot overwrite newer entries", async ({ page, context }) => {
+  const definition = { name: "Log", state: { text: "" }, view: [["input", "Journal", "text"]] };
+  await page.route("**/api/generate", (r) => r.fulfill({ json: { definition, ms: 1 } }));
+  await page.goto("/");
+  await page.getByLabel("Prompt").fill("Create a journal");
+  await page.getByLabel("Prompt").press("Enter");
+  await expect(page.getByLabel("Journal")).toBeVisible();
+  const stale = await context.newPage();
+  await stale.goto("/");
+  await expect(stale.getByLabel("Journal")).toBeVisible();
+  await page.getByLabel("Journal").fill("Latest entry");
+  await stale.getByLabel("Journal").fill("Outdated");
+  await page.reload();
+  await expect(page.getByLabel("Journal")).toHaveValue("Latest entry", { timeout: 1000 });
+  await expect(stale.getByRole("alert")).toContainText("Reload");
+});

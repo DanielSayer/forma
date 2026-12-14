@@ -15,7 +15,7 @@ import {
   Maximize2,
   Minimize2,
 } from "lucide-react";
-import { edit, restore, save, storage, undo, type Revision } from "./revisions";
+import { edit, restore, save, undo, type Revision } from "./revisions";
 import { type App } from "@forma/runtime";
 import { useSchedules } from "./useSchedules";
 import { Preview } from "./Preview";
@@ -59,8 +59,7 @@ export function Prototype() {
   const [error, setError] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   function commit(value: Revision) {
-    save(value);
-    setRevision(value);
+    setRevision(save(revision, value));
     setError("");
   }
   function interact(next: () => App) {
@@ -104,9 +103,13 @@ export function Prototype() {
   }
   function reset() {
     if ((app || problem) && !confirm("Delete this app and its saved data to start over?")) return;
-    localStorage.removeItem(storage);
+    try {
+      commit({ app: null, version: 0 });
+    } catch (e) {
+      setError(String(e));
+      return;
+    }
     setFocus(false);
-    setRevision({ app: null, version: 0 });
     setResult(undefined);
     setPrompt("");
     setError("");
