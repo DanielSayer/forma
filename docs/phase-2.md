@@ -36,9 +36,19 @@ An app's interval actions run while its full view or widget is on screen in a vi
 
 The first successful library write creates `forma.library.v1`. Until then, Forma reads the old `forma.prototype.v1` save if present. It leaves that original untouched. The library is one local storage value per browser profile and origin. A failed write leaves the previous snapshot in place. Unreadable saves block changes. Reload a stale tab before entering more data. The snapshot check catches outdated writes but cannot make simultaneous writes across tabs transactional. Use one tab for active changes. Clearing browser storage removes the library. There is no account sync or external backup.
 
-## Verification on 14 December 2026
+## North Star progress on 14 December 2026
 
-The final pnpm check passed formatting, lint, 173 Vitest tests, type checking and production build. All 22 Playwright tests passed.
+The combined checkout passed formatting, lint, 249 Vitest tests, type checking, the production build and 32 Playwright tests. Browser checks used isolated Chromium storage on port 5193. The conversational scenarios substituted the generation response and exercised the real renderer, operations and storage.
+
+- **Game night.** After a tap and a typed five-point award, Sarah had 6 on screen and on Home. Reload showed revision 1. A separate test checked a tie and a four-point lead without changing the save. With a generated win-by-ten edit, play continued at 100 to 95 and stopped at 105 to 95. Reload retained the winner. Only creation and the edit contacted the fixture provider.
+- **Other tools.** A packing list kept touch and typed selections through reload. Asking what remained listed the unchecked item. The 1024 x 600 test changed a pinned counter by touch and text with its value, controls, reply and prompt in view. At 320 x 640 a long checklist kept its progress and expand control accessible.
+- **Remaining gaps.** There is no remembered target for "everyone else", automatic leaderboard across games or reliable interpretation of lower-is-better games. Hiding all score buttons at game end also removes those values from local comparisons. Browser reload does not establish device restart behaviour. Speech, physical Android testing and household trials remain future work.
+
+See [generation trials](generation-quality.md) for the separate local model results. The final trials took 5.61 to 9.71 seconds and missed the five-second goal. A fixture passing the win-by-ten scenario does not establish that a model will generate that rule consistently.
+
+## Earlier library verification on 14 December 2026
+
+The initial library check passed formatting, lint, 173 Vitest tests, type checking and production build. All 22 Playwright tests passed.
 
 Three independent Chromium reviews used synthetic provider responses in isolated contexts. They covered Phase 1 checkmarks and records, multiple apps, stale tabs, storage failures, rollback and restore, Home controls at 320, 375, 768 and 1280 pixels, focus mode, conversational editing, ambiguous times and weekly opening and cancellation. A review found the prompt overlapping launchers. A regression test reproduced it and passed after separating the scrolling area from the prompt. Follow-up screenshots at 320 and 768 pixels showed the launcher labels above the input.
 
