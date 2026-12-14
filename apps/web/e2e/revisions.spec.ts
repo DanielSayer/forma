@@ -1,0 +1,57 @@
+﻿import { test, expect } from "@playwright/test";
+
+test("undo restores behaviour after reload without rolling back user entries", async ({ page }) => {
+  const original = {
+    name: "Count",
+    state: { n: 0 },
+    view: [
+      ["text", "$n"],
+      ["button", "Add one", [["increment", "n", 1]]],
+    ],
+  };
+  const changed = {
+    name: "Count",
+    state: { n: 0, note: "" },
+    view: [
+      ["text", "$n"],
+      ["input", "Note", "note"],
+      ["button", "Add ten", [["increment", "n", 10]]],
+    ],
+  };
+  await page.goto("/");
+  await page.evaluate(
+    (definition) =>
+      localStorage.setItem(
+        "forma.prototype.v1",
+        JSON.stringify({ definition, state: { n: 7 }, checked: {} }),
+      ),
+    original,
+  );
+  await page.reload();
+  await page.route("**/api/generate", (route) =>
+    route.fulfill({ json: { definition: changed, ms: 1 } }),
+  );
+  const prompt = page.getByLabel("Prompt");
+  await prompt.fill("Add notes and count by tens");
+  await prompt.press("Enter");
+  await page.getByLabel("Note").fill("Keep me");
+  await page.getByText("Add ten").click();
+  await page.reload();
+  await page.getByText("Undo edit").click();
+  await page.reload();
+  await page.getByText("Add one").click();
+  await expect(page.getByText("18", { exact: true })).toBeVisible();
+  await prompt.fill("Show the note again");
+  await prompt.press("Enter");
+  await expect(page.getByLabel("Note")).toHaveValue("Keep me");
+});
+
+test("unreadable saved data cannot be overwritten by a new prompt", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("forma.prototype.v1", "broken"));
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("saved app");
+  await expect(page.getByLabel("Prompt")).toHaveCount(0);
+  await page.getByText("Retry", { exact: true }).click();
+  expect(await page.evaluate(() => localStorage.getItem("forma.prototype.v1"))).toBe("broken");
+});

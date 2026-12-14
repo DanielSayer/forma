@@ -2,6 +2,7 @@ import { Button } from "./ui/button";
 import { Panel } from "./Panel";
 import { useState, useRef } from "react";
 import {
+  Undo2,
   ArrowUp,
   CodeXml,
   Plus,
@@ -14,19 +15,11 @@ import {
   Maximize2,
   Minimize2,
 } from "lucide-react";
-import { openApp, type App } from "@forma/runtime";
+import { edit, restore, save, storage, undo, type Revision } from "./revisions";
+import { type App } from "@forma/runtime";
 import { Preview } from "./Preview";
 import { useProvider } from "./Provider";
 
-const storage = "forma.prototype.v1";
-function restore() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storage) ?? "null");
-    return saved ? openApp(saved.definition, saved.state, saved.checked) : null;
-  } catch {
-    return null;
-  }
-}
 const suggestions = [
   {
     icon: Droplets,
@@ -56,22 +49,22 @@ type Result = {
 
 export function Prototype() {
   const source = useProvider();
-  const [app, setApp] = useState(restore);
+  const [revision, setRevision] = useState(restore);
+  const { app, previous, problem } = revision;
   const [prompt, setPrompt] = useState("");
   const [result, setResult] = useState<Result>();
   const [busy, setBusy] = useState(false);
   const [focus, setFocus] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
-  function update(next: () => App) {
-    const value = next();
-    localStorage.setItem(storage, JSON.stringify(value));
-    setApp(value);
+  function commit(value: Revision) {
+    save(value);
+    setRevision(value);
     setError("");
   }
   function interact(next: () => App) {
     try {
-      update(next);
+      commit({ ...revision, app: next() });
     } catch (e) {
       setError(String(e));
     }
@@ -99,7 +92,7 @@ export function Prototype() {
         throw Error(data.error ?? "Generation failed. Try again.");
       }
       setResult(data);
-      update(() => openApp(data.definition ?? JSON.parse(data.raw), app?.state, app?.checked));
+      commit(edit(revision, data.definition ?? JSON.parse(data.raw)));
       setPrompt("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Generation failed. Try again.");
@@ -108,10 +101,10 @@ export function Prototype() {
     }
   }
   function reset() {
-    if (app && !confirm("Delete this app and its saved data to start over?")) return;
+    if ((app || problem) && !confirm("Delete this app and its saved data to start over?")) return;
     localStorage.removeItem(storage);
     setFocus(false);
-    setApp(null);
+    setRevision({ app: null, version: 0 });
     setResult(undefined);
     setPrompt("");
     setError("");
@@ -155,7 +148,7 @@ export function Prototype() {
                     <pre>{JSON.stringify(app.checked, null, 2)}</pre>
                   </>
                 )}
-                <h3>Definition</h3>
+                <h3>Definition ? revision {revision.version}</h3>
                 <pre>{JSON.stringify(app.definition, null, 2)}</pre>
               </>
             )}
@@ -179,7 +172,15 @@ export function Prototype() {
       </header>
       <main className={focus ? "focused" : app ? "editing" : "start"}>
         <div className="workspace">
-          {app ? (
+          {problem ? (
+            <section role="alert">
+              <p>{problem}</p>
+              <Button onClick={() => setRevision(restore())}>Retry</Button>
+              <Button variant="outline" onClick={reset}>
+                Start over
+              </Button>
+            </section>
+          ) : app ? (
             <fieldset disabled={busy}>
               <Preview
                 app={app}
@@ -217,7 +218,24 @@ export function Prototype() {
               <h2>What would you like to build?</h2>
             </div>
           )}
-          {!focus && (
+          {!focus && previous && (
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                try {
+                  commit(undo(revision));
+                  setResult(undefined);
+                } catch (e) {
+                  setError(String(e));
+                }
+              }}
+            >
+              <Undo2 />
+              Undo edit
+            </Button>
+          )}
+          {!focus && !problem && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -262,7 +280,7 @@ export function Prototype() {
             <p className="notice">OpenAI API usage is billed separately.</p>
           )}
           {error && <p role="alert">{error}</p>}
-          {!app && (
+          {!app && !problem && (
             <div className="ideas">
               {suggestions.map(({ icon: Icon, title, text }) => (
                 <Button
