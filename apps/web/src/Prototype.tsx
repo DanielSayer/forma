@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { loadLibrary, saveLibrary, createApp, editApp, type Library } from "./library";
 import { parseCommand, type Command } from "./commands";
-import { resolveRequest } from "./requests";
+import { requestsNewApp, resolveRequest } from "./requests";
 import { applyCommand, showDue } from "./environment";
 import { pinnedWidgets } from "./home-model";
 import { Home } from "./Home";
@@ -137,11 +137,7 @@ export function Prototype() {
       setError("Connect a provider to create or edit an app.");
       return;
     }
-    const create =
-      /^(?:please )?(?:create|build|make|start) (?:me )?(?:a |an )?(?:new |another |separate )?(?:app|tool)\b/i.test(
-        prompt.trim(),
-      );
-    const target = create ? undefined : revision;
+    const target = requestsNewApp(prompt) ? undefined : revision;
     setBusy(true);
     setResult(undefined);
     setError("");
