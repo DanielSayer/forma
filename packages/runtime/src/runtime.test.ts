@@ -154,3 +154,9 @@ test("a repeated checkbox and its identical sibling label display once", () => {
   });
   expect(render(app)[0].children?.map((c) => c.label)).toEqual(["Read"]);
 });
+
+test("a single wrapped field reference displays the current value", () => {
+  const app = openApp({ ...definition, view: [["text", "Count: ", ["$n"]]] });
+  expect(render(run(app, [["increment", "n", 2]]))[0].label).toBe("Count: 3");
+  expect(() => openApp({ ...definition, view: [["text", ["$missing"]]] })).toThrow();
+});

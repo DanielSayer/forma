@@ -30,6 +30,7 @@ function evaluate(expr: Expr, state: State, scope: Scope): Value {
     return expr;
   }
   const [op, ...args] = expr;
+  if (op.startsWith("$") && !args.length) return evaluate(op, state, scope);
   if (op === "now") return new Date().toISOString();
   if (op === "today") return localDate(new Date());
   if (op === "sum")

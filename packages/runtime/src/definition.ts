@@ -145,6 +145,10 @@ export function parseDefinition(input: unknown): Definition {
       field(e.slice(1));
     } else if (Array.isArray(e)) {
       const [op, ...args] = tuple(e);
+      if (op.startsWith("$") && !args.length) {
+        expression(op, repeat, depth + 1);
+        return;
+      }
       if (op === "sum") {
         check(
           args.length === 2 && columnType(collection(args[0]), args[1]) === "number",
