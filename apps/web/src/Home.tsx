@@ -51,7 +51,7 @@ export function Home({
         )}
       </section>
 
-      <section className="home-section" aria-labelledby="home-widgets">
+      <section className="home-section home-widgets" aria-labelledby="home-widgets">
         <h2 id="home-widgets">Widgets</h2>
         {widgets.length ? (
           <ol className="home-grid">
@@ -101,7 +101,7 @@ export function Home({
       </section>
 
       {entries.length > 0 && (
-        <section className="home-section" aria-labelledby="home-apps">
+        <section className="home-section home-apps" aria-labelledby="home-apps">
           <h2 id="home-apps">Apps</h2>
           <ul className="home-launcher">
             {entries.map((entry) => (
@@ -142,7 +142,7 @@ export function Home({
       )}
 
       {reminders.length > 0 && (
-        <section className="home-section" aria-labelledby="home-reminders">
+        <section className="home-section home-upcoming" aria-labelledby="home-reminders">
           <h2 id="home-reminders">Reminders</h2>
           <ul className="home-reminders">
             {reminders.map(({ reminder, name, when }) => (
