@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["apps", "packages", "vitest.config.ts"]
+  "include": ["apps", "packages", "eval", "vitest.config.ts"]
 }

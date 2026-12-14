@@ -1,0 +1,230 @@
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { describe, expect, test } from "vitest";
+import { suite } from "./cases/index.ts";
+import { references } from "./cases/references.ts";
+import { counter } from "./cases/seeds.ts";
+import type { Runtime } from "./src/drive.ts";
+import { score } from "./src/score.ts";
+import { percentile, summarise } from "./src/stats.ts";
+import type { Attempt, Case, Reply } from "./src/types.ts";
+
+// FORMA_EVAL_RUNTIME points at another revision's packages/runtime/src, e.g. a baseline snapshot.
+const dir = pathToFileURL(
+  resolve(import.meta.dirname, process.env.FORMA_EVAL_RUNTIME ?? "../packages/runtime/src"),
+).href;
+const { openApp, render, run } = await import(/* @vite-ignore */ `${dir}/execute.ts`);
+const { parseDefinition } = await import(/* @vite-ignore */ `${dir}/definition.ts`);
+const runtime = { openApp, render, run, parseDefinition } as unknown as Runtime & {
+  parseDefinition(input: unknown): unknown;
+};
+const byId = new Map(suite.map(({ test }) => [test.id, test]));
+const find = (id: string) => byId.get(id)!;
+const ok = (definition: unknown): Reply => ({
+  status: 200,
+  body: { raw: JSON.stringify(definition) },
+  wallMs: 1,
+});
+
+describe("suite", () => {
+  test("has 50 to 100 uniquely named cases with a held-out share", () => {
+    const ids = suite.map(({ test }) => test.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeGreaterThanOrEqual(50);
+    expect(ids.length).toBeLessThanOrEqual(100);
+    expect(suite.filter((c) => c.split === "heldout").length).toBeGreaterThanOrEqual(15);
+  });
+
+  // A broken seed or preservation check would blame every model for the harness's mistake.
+  test.each(suite.filter(({ test }) => test.seed).map(({ test }) => [test.id, test] as const))(
+    "seed for %s installs and its preservation checks pass before any edit",
+    (_, test) => {
+      const result = score(runtime, { ...test, steps: [] }, "ollama", ok(test.seed!.definition));
+      expect(result).toMatchObject({ valid: true, preserved: true, behaved: true });
+    },
+  );
+
+  test.each(Object.entries(references))("reference app satisfies %s", (id, definition) => {
+    const result = score(runtime, find(id), "ollama", ok(definition));
+    expect(result).toMatchObject({ valid: true, behaved: true });
+    expect(result.reason).toBeUndefined();
+  });
+});
+
+describe("scoring", () => {
+  test("a valid app whose minus button adds is a behaviour failure, not a validity failure", () => {
+    const wrong = structuredClone(references["two-teams"]) as { view: unknown[][] };
+    const blue = wrong.view[1][1] as unknown[][];
+    blue[3] = ["button", "-1", [["increment", "blue", 1]]];
+    expect(score(runtime, find("two-teams"), "ollama", ok(wrong))).toMatchObject({
+      valid: true,
+      behaved: false,
+      failed: "behaviour",
+      failedStep: 4,
+    });
+  });
+
+  test("an edit that drops a live field fails as semantic, keeping the reason", () => {
+    const edit: Case = { id: "x", category: "edit", prompt: "", seed: counter, steps: [] };
+    const result = score(
+      runtime,
+      edit,
+      "ollama",
+      ok({ name: "New", state: { n: 0 }, view: [["text", "$n"]] }),
+    );
+    expect(result).toMatchObject({ valid: false, failed: "semantic" });
+    expect(result.reason).toMatch(/count/);
+  });
+
+  test("an edit that keeps the field but hides its value fails preservation", () => {
+    const test = find("edit-counter-reset");
+    const hidden = {
+      name: "Glasses",
+      state: { count: 0 },
+      view: [
+        ["button", "+1", [["increment", "count", 1]]],
+        ["button", "Reset", [["set", "count", 0]]],
+      ],
+    };
+    expect(score(runtime, test, "ollama", ok(hidden))).toMatchObject({
+      valid: true,
+      preserved: false,
+      failed: "preserve",
+    });
+  });
+
+  test("unknown references fail structure before rendering", () => {
+    const result = score(
+      runtime,
+      find("water-goal"),
+      "ollama",
+      ok({ name: "W", state: {}, view: [["text", "$x"]] }),
+    );
+    expect(result).toMatchObject({ valid: false, failed: "structure" });
+  });
+
+  test("provider-aware extraction", () => {
+    const test = find("water-goal");
+    const reply = (status: number, body: Reply["body"]): Reply => ({ status, body, wallMs: 1 });
+    expect(score(runtime, test, "ollama", reply(200, { raw: "Sure! {" })).failed).toBe("parse");
+    expect(
+      score(
+        runtime,
+        test,
+        "openai",
+        reply(502, {
+          error: "OpenAI returned an invalid definition. Try simplifying the request.",
+        }),
+      ).failed,
+    ).toBe("parse");
+    expect(
+      score(runtime, test, "chatgpt", reply(502, { error: "OpenAI usage or rate limit reached." }))
+        .failed,
+    ).toBe("transport");
+    // OpenAI paths return a decoded definition; the raw text is the schema form, not tuples.
+    expect(
+      score(
+        runtime,
+        test,
+        "openai",
+        reply(200, { raw: '{"state":[]}', definition: references["water-goal"] }),
+      ),
+    ).toMatchObject({ valid: true, behaved: true });
+  });
+});
+
+describe("statistics", () => {
+  test("median averages the middle pair and p95 uses nearest rank", () => {
+    const values = Array.from({ length: 20 }, (_, i) => i + 1);
+    expect(percentile(values, 50)).toBe(10.5);
+    expect(percentile(values, 95)).toBe(19);
+    expect(percentile([7], 95)).toBe(7);
+    expect(percentile([], 50)).toBeUndefined();
+  });
+
+  test("retries count toward time to valid but not first-pass rates", () => {
+    const base = {
+      run: "r",
+      split: "dev",
+      category: "c",
+      gap: false,
+      provider: "ollama",
+      status: 200,
+    } as const;
+    const attempt = (over: Partial<Attempt>): Attempt =>
+      ({
+        ...base,
+        case: "a",
+        edit: false,
+        repeat: 0,
+        attempt: 1,
+        wallMs: 1000,
+        output: 100,
+        ...over,
+      }) as Attempt;
+    const summary = summarise([
+      attempt({ valid: false, failed: "structure", wallMs: 4000 }),
+      attempt({ attempt: 2, valid: true, behaved: true, wallMs: 3000 }),
+      attempt({
+        case: "b",
+        edit: true,
+        valid: true,
+        preserved: false,
+        behaved: false,
+        failed: "preserve",
+      }),
+      attempt({ case: "c", edit: true, valid: false, failed: "semantic" }),
+      attempt({ case: "c", edit: true, attempt: 2, valid: false, failed: "semantic" }),
+    ]);
+    expect(summary).toMatchObject({
+      trials: 3,
+      attempts: 5,
+      firstPassStructural: 2 / 3,
+      firstPassValid: 1 / 3,
+      validWithinRetries: 2 / 3,
+      behaviour: 1 / 3,
+      firstPassBehaviour: 0,
+      preservation: 0,
+      failures: { structure: 1, semantic: 1, preserve: 1 },
+      latencyMs: { median: 1000, p95: 4000 },
+      timeToValidMs: { median: 4000, p95: 7000 },
+    });
+  });
+});
+
+test.skipIf(Boolean(process.env.FORMA_EVAL_RUNTIME))(
+  "timers must tick and chart values must come from records",
+  () => {
+    const timer = { name: "Timer", state: { n: 120 }, view: [["text", "$n"]] };
+    const measure = (id: string, definition: unknown) =>
+      score(runtime, find(id), "ollama", ok(definition)).behaved;
+    expect(measure("timer-teeth", timer)).toBe(false);
+    expect(
+      measure("timer-teeth", {
+        ...timer,
+        schedules: [{ everySeconds: 1, actions: [["increment", "n", -1]] }],
+      }),
+    ).toBe(true);
+    const log = {
+      name: "Practice",
+      state: { day: "", minutes: "", entries: [] },
+      collections: { entries: { day: "string", minutes: "number" } },
+      view: [
+        ["date", "Day", "day"],
+        ["input", "Minutes", "minutes"],
+        [
+          "button",
+          "Log",
+          [["insert", "entries", { day: "$day", minutes: ["number", "$minutes"] }]],
+        ],
+        ["chart", "entries", ["day", "minutes"]],
+        ["text", ["concat", "Total ", ["sum", "entries", "minutes"]]],
+        ["repeat", "entries", [["button", "Delete", [["delete", "entries"]]]]],
+      ],
+    };
+    expect(measure("practice-history", log)).toBe(true);
+    expect(
+      measure("practice-history", { ...log, view: log.view.filter(([kind]) => kind !== "chart") }),
+    ).toBe(false);
+  },
+);
