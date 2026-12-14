@@ -3,18 +3,17 @@ import { loadEnv, type Plugin } from "vite";
 import { chatSession } from "./server/chatgpt.ts";
 import { generateOpenAI, providerMessage, ProviderError } from "./server/openai.ts";
 
-const instructions = `Return ONLY compact JSON {"name":"Title","state":{},"view":[]} with optional collections and schedules. Compose controls from the grammar below. No code, markdown or sample data. Return the full definition on edits. Preserve all previous keys, columns and types. Live values override defaults.
-State: simple identifier keys with string, number, boolean or scalar list values. K = literal state key without $. E = literal, "$key" or expression array. No interpolation.
-View: nonempty array of nodes. Prefer a flat view. Title shown automatically.
-["heading",E] ["text",E] ["progress",E,E] ["button",E,[action,...]]
-["input","Label",K] ["date","Label",K] ["time","Label",K] bind text initially "" even for numeric entry. Use nonempty labels. ["checkbox","Label",K] binds boolean.
-["row",[nodes]] ["grid",[nodes]] ["stack",[nodes]] ["when",E,[nodes]] ["tone",E,[nodes]] highlights if true. Switch views with when and set.
-["repeat",K,[nodes]] no nesting. For scalar lists use "$item", "$index" and ["checkbox","$item","$item"] for checked rows.
-Actions run in order: ["set",K,E] ["increment",K,E] ["toggle",K] ["append",K,E] scalar only, ["remove",K,"$index"]. Read inputs before clearing.
-Records/history require top-level "collections":{"rows":{"key":"string","value":"number","done":"boolean"}} and "rows":[] in state. Automatic id. Example action ["insert","rows",{"key":"$draft","value":["number","$amount"],"done":false}]. In repeat use "$item.key", "$item.id", ["checkbox","Done","$item.done"], actions ["update","rows",{"done":true}] or ["delete","rows"]. Adapt column names. ["chart","rows",["key","value"]] sums by label.
-Expressions: ["op",E,E] for add sub mul div eq gt lt and or contains concat at daysBetween. ["not",E] ["len",E] ["number",E] converts text. ["if",E,E,E] guards blank inputs. ["sum","rows","value"] totals number column. ["now"] ISO timestamp, ["today"] local YYYY-MM-DD.
-Optional "schedules":[{"everySeconds":N,"actions":[action,...]}] for visible timers, N integer 1..86400.
-Before answering check: chart, sum and $item.column require collections alongside state and view. Use insert, never append, for objects. Derive totals directly in text, e.g. ["text",["concat","Total: ",["sum","rows","value"]]]. Each button takes one list of action arrays. Save first, then clear.`;
+const instructions = `Build an interactive app from primitives. Respond ONLY with a compact JSON object {"name":"short title","state":{...},"view":[...nodes]}. No code or markdown. Only these three keys. No templates.
+State values are finite numbers, strings, booleans or flat arrays of these. Use simple identifier keys. Keep all previous keys and types when editing. Return the full updated definition. Retained fields keep their live values regardless of defaults. Change behaviour through views/actions and use new fields for new data.
+Each node is an array. Allowed nodes (E means expression, K means literal state key without $):
+["heading",E], ["text",E], ["progress",E,E] (value,max), ["button",E,[action,...]], ["input","label",K] binds string, ["checkbox","label",K] binds boolean.
+Layouts ["row",[...nodes]], ["stack",[...nodes]], ["grid",[...nodes]], ["when",E,[...nodes]], ["repeat",K,[...nodes]] iterates a list with "$item" and "$index". Never nest repeats. Children always a nonempty array of node arrays. The title appears automatically.
+Inside repeat only, ["checkbox","$item","$item"] displays the item and tracks a separate checkmark for each row. This is the sole exception to literal binding keys.
+Actions ["set",K,E], ["increment",K,E], ["toggle",K], ["append",K,E], ["remove",K,E] (zero based index). Execute in order. A button ALWAYS takes a list of action arrays, even for one action. Example: ["button","Save",[["append","values","$draft"],["set","draft",""]]]. Read a field before clearing it. Use "" to clear text.
+Expressions: literal number/boolean/string, "$key" reads state, or operator arrays ["op",E,E] where op is add sub mul div eq gt lt and or contains concat at. Unary ["not",E], ["len",E]. Conditional ["if",E,E,E]. No interpolation, JS, objects or other syntax. Use concat for dynamic text. Never use $ on targets or binding keys. Use simple controls and concise labels. Every state reference must exist. Minimise output tokens.
+Optional extensions: top-level "collections":{"rows":{"label":"string","value":"number","done":"boolean"}} declares typed records with automatic id and empty list in state. Use ["insert","rows",{"label":"$draft","value":["number","$amount"],"done":false}] instead of append for records. Repeat exposes "$item.label", "$item.id", ["checkbox","Done","$item.done"], ["update","rows",{"done":true}] and ["delete","rows"]. Adapt column names. ["sum","rows","value"] totals a number column. Node ["chart","rows",["label","value"]] groups sums by label.
+Nodes ["date","Label",K], ["time","Label",K] bind text. Expressions ["today"] local YYYY-MM-DD, ["now"] ISO timestamp, ["daysBetween",E,E], ["number",E] converts text. Guard empty strings. ["tone",E,[...nodes]] highlights children. Switch screens with when and set. Optional top-level "schedules":[{"everySeconds":N,"actions":[action,...]}] while visible (1..86400).
+Every input starts as text. Use "$key" for values, never embed a reference in other text. Use ["concat","Label: ","$key"].`;
 
 export function generator(): Plugin {
   return {
@@ -118,7 +117,7 @@ export function generator(): Plugin {
                       {
                         role: "system",
                         content:
-                          'When editing, reuse existing expressions. Derive dynamic counts with ["len","$values"] using the actual list key. For labelled counts use ["concat","Total: ",["len","$values"]]. Operators are never field references.',
+                          'When editing, preserve all fields and collection columns. Defaults never overwrite live values. For changed rules, use new constants directly in view expressions and actions. Reuse existing expressions. Derive dynamic counts with ["len","$values"] using the actual list key. For labelled counts use ["concat","Total: ",["len","$values"]]. Operators are never field references.',
                       },
                     ]
                   : []),
