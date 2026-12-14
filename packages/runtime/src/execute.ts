@@ -61,6 +61,10 @@ function evaluate(expr: Expr, state: State, scope: Scope): Value {
       return number(a) > number(b);
     case "lt":
       return number(a) < number(b);
+    case "gte":
+      return number(a) >= number(b);
+    case "lte":
+      return number(a) <= number(b);
     case "and":
       return Boolean(a && b);
     case "or":

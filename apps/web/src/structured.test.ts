@@ -194,3 +194,77 @@ test("the OpenAI schema satisfies strict structured output rules", () => {
   }
   expect(JSON.stringify(format.schema)).toContain('"maximum":86400');
 });
+
+describe("inclusive numeric thresholds", () => {
+  const goal = {
+    name: "Goal",
+    state: [
+      { key: "count", value: 0 },
+      { key: "goal", value: 3 },
+      { key: "amount", value: "" },
+    ],
+    collections: [],
+    schedules: [],
+    view: [
+      { display: "heading", value: op("concat", op("concat", "$count", " / "), "$goal") },
+      { progress: "$count", max: "$goal" },
+      { when: op("lte", "$count", 0), children: [{ display: "text", value: "Nothing yet" }] },
+      { when: op("gte", "$count", "$goal"), children: [{ display: "text", value: "Reached" }] },
+      {
+        when: op("lt", "$count", "$goal"),
+        children: [
+          { button: "Add", actions: [{ action: "increment", target: "count", value: 1 }] },
+          { control: "input", label: "Amount", field: "amount" },
+          {
+            button: "Log",
+            actions: [
+              { action: "increment", target: "count", value: op("number", "$amount") },
+              { action: "set", target: "amount", value: "" },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const open = () => openApp(decode(JSON.stringify(goal)));
+  const labels = (app: ReturnType<typeof open>) => render(app).map((control) => control.label);
+  const press = (app: ReturnType<typeof open>, label: string) => {
+    const button = render(app).find((control) => control.label === label);
+    if (!button?.actions) throw Error("Missing button " + label);
+    return run(app, button.actions, button.scope);
+  };
+
+  test("a goal shows its running total and stops accepting changes once reached exactly", () => {
+    let app = open();
+    expect(labels(app)).toEqual(expect.arrayContaining(["0 / 3", "Nothing yet", "Add"]));
+    expect(render(app)).toContainEqual(expect.objectContaining({ progress: [0, 3] }));
+    app = press(press(app, "Add"), "Add");
+    expect(labels(app)).not.toContain("Nothing yet");
+    expect(labels(app)).not.toContain("Reached");
+    app = press(app, "Add");
+    expect(labels(app)).toContain("3 / 3");
+    expect(labels(app)).toContain("Reached");
+    expect(labels(app)).not.toContain("Add");
+    expect(labels(app)).not.toContain("Log");
+  });
+
+  test("overshooting the goal still counts as reached", () => {
+    let app = run(open(), [["set", "amount", "5"]]);
+    app = press(app, "Log");
+    expect(app.state).toMatchObject({ count: 5, amount: "" });
+    expect(labels(app)).toEqual(expect.arrayContaining(["5 / 3", "Reached"]));
+  });
+
+  test("invalid numeric input is rejected without changing the total", () => {
+    for (const amount of ["", "abc"]) {
+      const app = run(open(), [["set", "amount", amount]]);
+      expect(() => press(app, "Log")).toThrow("finite number");
+      expect(app.state.count).toBe(0);
+    }
+    const unconverted = {
+      ...goal,
+      view: [{ when: op("gte", "$amount", "$goal"), children: [{ display: "text", value: "Hi" }] }],
+    };
+    expect(() => openApp(decode(JSON.stringify(unconverted)))).toThrow("finite number");
+  });
+});

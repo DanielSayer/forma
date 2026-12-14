@@ -65,6 +65,8 @@ const operators = {
   eq: 2,
   gt: 2,
   lt: 2,
+  gte: 2,
+  lte: 2,
   and: 2,
   or: 2,
   contains: 2,
