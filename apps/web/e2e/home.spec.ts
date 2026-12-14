@@ -32,7 +32,10 @@ async function generate(page: Page, prompt: string) {
 
 test.use({ locale: "en-GB", timezoneId: "Europe/London" });
 
-test("a pinned widget shows the clock, stays interactive and survives reload", async ({ page }) => {
+test("a tablet keeps the pinned value, action, launcher and assistant in reach", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
   await page.clock.setFixedTime(new Date("2026-12-14T09:41:00Z"));
   await build(page, [counter("Stitches", "Knit")]);
   await page.goto("/");
@@ -54,10 +57,25 @@ test("a pinned widget shows the clock, stays interactive and survives reload", a
   await expect(widget.getByRole("toolbar")).toHaveCount(0);
 
   await page.reload();
-  await expect(widget.getByText("2", { exact: true })).toBeVisible();
+  for (const target of [
+    widget.getByText("2", { exact: true }),
+    widget.getByRole("button", { name: "Knit" }),
+    page.getByRole("button", { name: "Open Stitches" }),
+    page.getByLabel("Prompt"),
+    page.getByRole("button", { name: "Build app" }),
+  ]) {
+    await expect(target).toBeInViewport({ ratio: 1 });
+  }
+
+  for (const name of [/AI settings/, /Inspector/]) {
+    await page.getByRole("button", { name }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
 
   await widget.getByRole("button", { name: "Expand Stitches" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Stitches" })).toBeVisible();
+  await expect(page.getByText("2", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Clock" })).toHaveCount(0);
 });
 

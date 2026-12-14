@@ -7,6 +7,10 @@
   gap: clamp(24px, 4vw, 40px);
   min-width: 0;
 }
+.home-section {
+  container-type: inline-size;
+  min-width: 0;
+}
 .home h2 {
   font-size: 13px;
   font-weight: 600;
@@ -242,20 +246,83 @@
     grid-column: span 4;
   }
 }
-@container (min-width: 900px) {
-  .home-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+@media (min-width: 800px) {
+  .home {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 30%);
+    grid-template-areas:
+      "clock clock"
+      "widgets apps"
+      "widgets upcoming";
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    column-gap: 24px;
+    row-gap: 12px;
+    padding-bottom: 0;
   }
-  .home-widget[data-size="small"] {
-    grid-column: span 2;
+  .home-clock {
+    grid-area: clock;
+    align-items: center;
   }
-  .home-widget[data-size="medium"] {
-    grid-column: span 3;
+  .home-clock time {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
   }
-  .home-widget[data-size="large"] {
-    grid-column: span 6;
+  .home-time {
+    font-size: 44px;
+  }
+  .home-date {
+    font-size: 17px;
+  }
+  .home-widgets {
+    grid-area: widgets;
+  }
+  .home-apps {
+    grid-area: apps;
+  }
+  .home-upcoming {
+    grid-area: upcoming;
+  }
+  .home h2 {
+    margin-bottom: 8px;
+  }
+  .home-launcher {
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 8px;
+  }
+  .home-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+    font-size: 18px;
   }
 }
+
+/* Short landscape screens: reclaim header and form space while Home is shown.
+   Inspector stays reachable as an icon button. */
+@media (min-width: 761px) and (max-height: 800px) {
+  header:has(+ main .home) {
+    height: 60px;
+  }
+  header:has(+ main .home) .nav-label {
+    display: none;
+  }
+  main:has(.home) {
+    min-height: calc(100dvh - 60px);
+  }
+  .desktop:has(.home) .workspace {
+    height: calc(100dvh - 60px);
+    padding-top: 6px;
+    padding-bottom: 10px;
+  }
+  .desktop:has(.home) .workspace > form {
+    margin-top: 10px;
+  }
+  .desktop:has(.home) .workspace > .notice {
+    margin-top: 6px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-icon {
     transition: none;
