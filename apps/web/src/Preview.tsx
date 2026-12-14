@@ -7,10 +7,14 @@ export function Preview({
   app,
   update,
   expand,
+  compact = false,
+  title = app.definition.name,
 }: {
   app: App;
   update: (next: () => App) => void;
-  expand: ReactNode;
+  expand?: ReactNode;
+  compact?: boolean;
+  title?: string;
 }) {
   function control(
     { kind, label, children, field, actions, scope, progress, checked, chart }: Control,
@@ -131,9 +135,9 @@ export function Preview({
   const total = selections.length;
   const checked = selections.filter((c) => c.checked).length;
   return (
-    <section className="preview">
+    <section className={compact ? "preview compact" : "preview"}>
       <div className="app-header">
-        <h2>{app.definition.name}</h2>
+        {compact ? <h3>{title}</h3> : <h2>{title}</h2>}
         {total > 0 && (
           <div className="summary">
             <progress aria-label="Completion" max={total} value={checked} />
