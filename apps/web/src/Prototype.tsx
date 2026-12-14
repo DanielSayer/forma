@@ -119,6 +119,11 @@ export function Prototype() {
       return;
     }
     if (!source.ready) return;
+    const create =
+      /^(?:please )?(?:create|build|make|start) (?:me )?(?:a |an )?(?:new |another |separate )?(?:app|tool)\b/i.test(
+        prompt.trim(),
+      );
+    const target = create ? undefined : revision;
     setBusy(true);
     setResult(undefined);
     setError("");
@@ -128,7 +133,7 @@ export function Prototype() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           prompt: prompt.trim(),
-          definition: app?.definition,
+          definition: target?.app.definition,
           ...source.request,
         }),
       });
@@ -140,7 +145,7 @@ export function Prototype() {
         throw Error(data.error ?? "Generation failed. Try again.");
       }
       const definition = data.definition ?? JSON.parse(data.raw);
-      commit(revision ? editApp(library, revision.id, definition) : createApp(library, definition));
+      commit(target ? editApp(library, target.id, definition) : createApp(library, definition));
       setResult(data);
       setPrompt("");
     } catch (e) {
