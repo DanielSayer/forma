@@ -2,7 +2,7 @@
 
 ## Everyday use
 
-Describe a new tool on Home or in Library. In an open app, the same input edits its definition. Choose **New app** first to create another tool. The existing model receives the prompt and, for edits, only the current definition. Generation still requires the development server and the selected provider. The [Phase 1 measurements](phase-1.md) describe its limitations.
+Describe a new tool on Home or in Library. In an open app, use the same input for actions, questions and edits. Choose **New app** or say "Create a new app for tasks" to start a separate tool. The existing model receives the prompt and, for edits, only the current definition. Generation still requires the development server and the selected provider. The [Phase 1 measurements](phase-1.md) describe its limitations.
 
 Open an app and choose **Pin to Home**, or choose **Edit Home** to arrange widgets. Each app has at most one widget. The widget presents the same controls in a limited, scrollable space. Sizes affect the available height and, on wider screens, the number of columns occupied. Reordering changes reading order across screen sizes.
 
@@ -18,7 +18,17 @@ Try these with a tool named Points.
 - "Undo the last edit" while Points is open
 - "Show Points every Friday at 5pm" or "Cancel the schedule for Points"
 
-These are local English commands. Use a name or refer to the open app with "this". A duplicate name requires choosing an app in Library or renaming one. Use **Manage** for deletion. Say "widget" when moving or resizing from inside an app. Other text goes to the selected generation provider as a creation or edit request, so check which app is open before submitting. A short reply like "5pm" does not carry over a prior request. Repeat the full command with the time.
+These are local English commands. Use a name or refer to the open app with "this". A duplicate name requires choosing an app in Library or renaming one. Use **Manage** for deletion. Say "widget" when moving or resizing from inside an app. A short reply like "5pm" does not carry over a prior request. Repeat the full command with the time.
+
+### Using a saved tool
+
+- Tap Sarah's +1, then type "Give Sarah five points". The score goes from 1 to 6. Ask "Who's winning?" for the leaders and margin or "What's the score?" for the values.
+- For a counter with a glasses value, try "Add two glasses" and "How many glasses?"
+- On a text checklist, try "Check off shoes", "What's left?" and "Uncheck shoes". Checking an already checked row leaves it checked. Duplicate items need a tap.
+
+These requests work locally. Open an app to limit the search to it. From Home, Forma searches saved apps, including unpinned ones. If multiple tools match, open one and repeat the request. For numbers you can also name the app, as in "Give Sarah five points in Game night". An action uses the same runtime controls as touch and keeps the revision. A question reads the current values without saving. **Undo edit** only reverses definition changes.
+
+Number changes need visible buttons that perform one fixed whole-number increment or decrement. A request can change one top-level value by up to 1,000 in at most 100 presses. If the controls disappear partway through, nothing is saved. Comparisons assume higher values lead and use matching sets of controls. They cannot infer arbitrary game rules. Checklist commands use visible text items in repeated rows. These are limited English phrases. Unrecognised wording can still reach the selected provider as a creation or edit request.
 
 ## Time and storage
 
