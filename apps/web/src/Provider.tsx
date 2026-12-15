@@ -1,18 +1,16 @@
-import { ChevronDown, Cloud, ExternalLink } from "lucide-react";
-import { Panel } from "./Panel";
 import { Button } from "./ui/button";
 import { useEffect, useState } from "react";
-import { apiUrl, providerNote, unreachable } from "./device";
+import { apiUrl, onDevice, unreachable } from "./device";
+import { generateOnServer } from "./generation";
+import { useNativeProvider } from "./NativeProvider";
+import {
+  PlanAccount,
+  ProviderSettings,
+  pickModel,
+  type PlanStatus as Status,
+  type Source,
+} from "./ProviderSettings";
 
-type Choice = { id: string; name: string };
-type Status = {
-  retry?: boolean;
-  pending?: boolean;
-  account?: string;
-  models?: Choice[];
-  error?: string;
-};
-type Source = "openai" | "chatgpt";
 async function post(path: string, session?: string) {
   const response = await fetch(apiUrl(path), {
     method: "POST",
@@ -22,7 +20,8 @@ async function post(path: string, session?: string) {
   if (!response.ok) throw Error(unreachable);
   return response.json();
 }
-export function useProvider() {
+/** AI settings in the browser, where the local development server calls OpenAI. */
+function useServerProvider() {
   // `forma.local` records a choice other than ChatGPT, so a saved session stays unused if chosen.
   const [provider, setProvider] = useState<Source>(() =>
     localStorage.getItem("forma.session") && localStorage.getItem("forma.local") !== "true"
@@ -44,12 +43,7 @@ export function useProvider() {
         if (closed) return;
         setStatus(data);
         if (data.pending) timer = window.setTimeout(refresh, 1200);
-        else
-          setModel(
-            data.models?.find((m) => m.id === localStorage.getItem("forma.model"))?.id ??
-              data.models?.[0]?.id ??
-              "",
-          );
+        else setModel(pickModel(data.models));
       } catch {
         if (!closed) setStatus({ error: "Could not check your ChatGPT session.", retry: true });
       }
@@ -105,97 +99,57 @@ export function useProvider() {
   }
   const ready = provider !== "chatgpt" || Boolean(status.account && model);
   const request = provider === "openai" ? { provider } : { provider, session, model };
+  async function generate(prompt: string, definition?: unknown) {
+    try {
+      return await generateOnServer({ prompt, definition, ...request });
+    } catch (e) {
+      if (provider === "chatgpt") retry();
+      throw e;
+    }
+  }
   function controls(busy: boolean) {
     const active = status.models?.find((m) => m.id === model);
-    const title = provider === "openai" ? "OpenAI API" : (active?.name ?? "ChatGPT plan");
     return (
-      <Panel
-        title="AI settings"
-        trigger={
-          <Button
-            variant="ghost"
-            disabled={busy}
-            className="source"
-            aria-label={"AI settings, " + title}
-          >
-            <Cloud />
-            <span className="truncate">{title}</span>
-            {provider === "chatgpt" && ready && <i aria-label="Connected" className="connected" />}
-            <ChevronDown className="size-3.5" />
-          </Button>
-        }
+      <ProviderSettings
+        busy={busy}
+        provider={provider}
+        title={provider === "openai" ? "OpenAI API" : (active?.name ?? "ChatGPT plan")}
+        connected={provider === "chatgpt" && ready}
+        onProvider={(next) => {
+          localStorage.setItem("forma.local", String(next !== "chatgpt"));
+          setProvider(next);
+        }}
       >
-        <div className="settings">
-          <label>
-            AI provider
-            <select
-              disabled={busy}
-              value={provider}
-              onChange={(e) => {
-                const next = e.target.value as Source;
-                localStorage.setItem("forma.local", String(next !== "chatgpt"));
-                setProvider(next);
-              }}
-            >
-              <option value="chatgpt">ChatGPT plan</option>
-              <option value="openai">OpenAI API</option>
-            </select>
-          </label>
-          <p>
-            {"Prompts and app definitions go to OpenAI. " +
-              (provider === "openai"
-                ? "API usage is billed separately."
-                : "Requests use your ChatGPT plan.")}
-            {providerNote}
-          </p>
-          {provider === "chatgpt" && (
-            <>
-              {status.error && <p role="alert">{status.error}</p>}
-              {status.account ? (
-                <>
-                  <label>
-                    ChatGPT model
-                    <select
-                      disabled={busy}
-                      value={model}
-                      onChange={(e) => {
-                        setModel(e.target.value);
-                        localStorage.setItem("forma.model", e.target.value);
-                      }}
-                    >
-                      {status.models?.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className="account">
-                    <span>
-                      <i className="connected" /> {status.account}
-                    </span>
-                    <a href="https://chatgpt.com/#settings/Usage" target="_blank" rel="noreferrer">
-                      Manage usage <ExternalLink size={14} />
-                    </a>
-                  </div>
-                </>
-              ) : status.retry ? (
-                <Button onClick={retry}>Retry connection</Button>
-              ) : status.pending ? (
-                <span>Waiting for ChatGPT…</span>
-              ) : (
-                <Button onClick={connect}>Continue with ChatGPT</Button>
-              )}
-              {session && (
-                <Button variant="outline" disabled={busy} onClick={disconnect}>
-                  {status.pending ? "Cancel" : "Disconnect"}
-                </Button>
-              )}
-            </>
-          )}
-        </div>
-      </Panel>
+        <p>
+          {"Prompts and app definitions go to OpenAI. " +
+            (provider === "openai"
+              ? "API usage is billed separately."
+              : "Requests use your ChatGPT plan.")}
+        </p>
+        {provider === "chatgpt" && (
+          <>
+            {status.error && <p role="alert">{status.error}</p>}
+            {status.account ? (
+              <PlanAccount status={status} model={model} busy={busy} onModel={setModel} />
+            ) : status.retry ? (
+              <Button onClick={retry}>Retry connection</Button>
+            ) : status.pending ? (
+              <span>Waiting for ChatGPT…</span>
+            ) : (
+              <Button onClick={connect}>Continue with ChatGPT</Button>
+            )}
+            {session && (
+              <Button variant="outline" disabled={busy} onClick={disconnect}>
+                {status.pending ? "Cancel" : "Disconnect"}
+              </Button>
+            )}
+          </>
+        )}
+      </ProviderSettings>
     );
   }
-  return { controls, request, ready, provider, retry };
+  return { controls, ready, provider, generate };
 }
+
+/** The Android app calls OpenAI natively; the browser uses the development server. */
+export const useProvider = onDevice ? useNativeProvider : useServerProvider;

@@ -1,0 +1,185 @@
+import { test, expect, type Page } from "@playwright/test";
+
+/**
+ * Runs the UI as the Android app sees it: Capacitor reports a native platform and FormaAI calls
+ * reach a stand-in for the Java plugin, which owns credentials and the HTTPS call to OpenAI.
+ */
+async function asTablet(page: Page, reply: string) {
+  await page.route("**/api/**", (route) => {
+    throw Error("The tablet must not use the development server: " + route.request().url());
+  });
+  await page.addInitScript((raw) => {
+    type Call = { method: string; options: Record<string, unknown> };
+    // Kept in session storage so the stand-in survives reloads, like the plugin's encrypted files.
+    const tablet: {
+      apiKey: boolean;
+      account: string;
+      pendingChecks: number;
+      fail: string;
+      calls: Call[];
+    } = JSON.parse(sessionStorage.getItem("tablet") ?? "null") ?? {
+      apiKey: false,
+      account: "",
+      pendingChecks: 0,
+      fail: "",
+      calls: [],
+    };
+    (window as unknown as { tablet: typeof tablet }).tablet = tablet;
+    const methods: Record<string, (options: Record<string, unknown>) => unknown> = {
+      status() {
+        if (tablet.pendingChecks > 0 && --tablet.pendingChecks === 0)
+          tablet.account = "sam@example.com";
+        return {
+          apiKey: tablet.apiKey,
+          chatgpt: tablet.account
+            ? {
+                account: tablet.account,
+                models: [
+                  { id: "plan-fast", name: "Plan Fast" },
+                  { id: "plan-deep", name: "Plan Deep" },
+                ],
+              }
+            : tablet.pendingChecks
+              ? { pending: true }
+              : {},
+        };
+      },
+      connectChatGPT() {
+        tablet.pendingChecks = 2;
+      },
+      disconnectChatGPT() {
+        tablet.account = "";
+        return {};
+      },
+      enterApiKey() {
+        tablet.apiKey = true;
+        return { saved: true };
+      },
+      removeApiKey() {
+        tablet.apiKey = false;
+      },
+      generate() {
+        if (tablet.fail) throw Error(tablet.fail);
+        return { raw, model: "fixture-model", input: 50, output: 40 };
+      },
+    };
+    Object.assign(window, {
+      androidBridge: { postMessage() {} },
+      Capacitor: {
+        PluginHeaders: [
+          {
+            name: "FormaAI",
+            methods: Object.keys(methods).map((name) => ({ name, rtype: "promise" })),
+          },
+        ],
+        async nativePromise(plugin: string, method: string, options: Record<string, unknown>) {
+          if (plugin !== "FormaAI") throw Error("Unknown plugin " + plugin);
+          tablet.calls.push({ method, options });
+          try {
+            return methods[method](options ?? {});
+          } finally {
+            sessionStorage.setItem("tablet", JSON.stringify(tablet));
+          }
+        },
+      },
+    });
+  }, reply);
+}
+
+const counter = JSON.stringify({
+  name: "Stitches",
+  state: [{ key: "count", value: 0 }],
+  collections: [],
+  schedules: [],
+  view: [
+    { display: "text", value: { op: "concat", args: ["Stitches: ", "$count"] } },
+    { button: "Add stitch", actions: [{ action: "increment", target: "count", value: 1 }] },
+  ],
+});
+
+type Generate = { provider: string; model: string; payload: string };
+const generated = (page: Page) =>
+  page.evaluate(() =>
+    (
+      window as unknown as { tablet: { calls: { method: string; options: unknown }[] } }
+    ).tablet.calls
+      .filter((c) => c.method === "generate")
+      .map((c) => c.options),
+  ) as Promise<Generate[]>;
+
+test("the tablet signs in with ChatGPT and creates a working app without a computer", async ({
+  page,
+}) => {
+  await asTablet(page, counter);
+  await page.goto("/");
+  await page.getByLabel("Prompt").fill("Count my stitches");
+  await expect(page.getByLabel("Build app")).toBeDisabled();
+
+  await page.getByRole("button", { name: "AI settings, ChatGPT plan" }).click();
+  const settings = page.getByRole("dialog");
+  await expect(settings).toContainText("go straight from this tablet to OpenAI");
+  await expect(settings).toContainText("Anyone using this tablet can create and edit apps");
+  await settings.getByRole("button", { name: "Continue with ChatGPT" }).click();
+  await expect(settings).toContainText("Finish signing in in the browser");
+  await expect(settings.getByText("sam@example.com")).toBeVisible();
+  await settings.getByLabel("ChatGPT model").selectOption("plan-deep");
+  await page.keyboard.press("Escape");
+
+  await page.getByLabel("Build app").click();
+  const app = page.locator("fieldset");
+  await app.getByRole("button", { name: "Add stitch" }).click();
+  await expect(app.getByText("Stitches: 1")).toBeVisible();
+
+  const [request] = await generated(page);
+  expect(request).toMatchObject({ provider: "chatgpt", model: "plan-deep" });
+  expect(JSON.parse(request.payload).input[0].content).toContain("Count my stitches");
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "AI settings, Plan Deep" })).toBeVisible();
+  await page.getByRole("button", { name: "AI settings, Plan Deep" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByRole("button", { name: "Continue with ChatGPT" })).toBeVisible();
+});
+
+test("a personal API key is added and removed natively and never falls back to ChatGPT", async ({
+  page,
+}) => {
+  await asTablet(page, counter);
+  await page.goto("/");
+  await page.getByRole("button", { name: /AI settings/ }).click();
+  const settings = page.getByRole("dialog");
+  await settings.getByLabel("AI provider").selectOption("openai");
+  await expect(settings).toContainText("billed to your API key's OpenAI account");
+  await settings.getByRole("button", { name: "Add API key" }).click();
+  await expect(settings.getByText("API key saved on this tablet")).toBeVisible();
+  await expect(settings.locator("input")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await page.getByLabel("Prompt").fill("Count my stitches");
+  await page.getByLabel("Build app").click();
+  await expect(page.locator("fieldset").getByText("Stitches: 0")).toBeVisible();
+  expect((await generated(page))[0]).toMatchObject({ provider: "openai", model: "gpt-5.4-mini" });
+
+  await page.evaluate(() => {
+    (window as unknown as { tablet: { fail: string } }).tablet.fail =
+      "OpenAI usage or rate limit reached. Check usage before retrying.";
+  });
+  await page.getByLabel("Prompt").fill("Count by twos instead");
+  await page.getByLabel("Send request").click();
+  await expect(page.getByText("OpenAI usage or rate limit reached")).toBeVisible();
+  expect(await generated(page)).toHaveLength(2);
+  await expect(page.locator("fieldset").getByText("Stitches: 0")).toBeVisible();
+
+  await page.getByRole("button", { name: /AI settings/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove API key" }).click();
+  await expect(page.getByRole("button", { name: "Add API key" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Prompt").fill("Count by twos instead");
+  await page.getByLabel("Send request").click();
+  await expect(page.getByText("Connect a provider to create or edit an app.")).toBeVisible();
+
+  // Existing tools keep working locally without any provider.
+  await page.locator("fieldset").getByRole("button", { name: "Add stitch" }).click();
+  await expect(page.locator("fieldset").getByText("Stitches: 1")).toBeVisible();
+  expect(await generated(page)).toHaveLength(2);
+});

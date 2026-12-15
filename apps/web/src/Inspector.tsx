@@ -6,8 +6,8 @@ export type Result = {
   definition: unknown;
   raw: string;
   model: string;
-  input: number;
-  output: number;
+  input?: number;
+  output?: number;
   ms: number;
   error?: string;
 };
@@ -34,7 +34,8 @@ export function Inspector({
     >
       {result && (
         <p>
-          {result.model} · {result.input} tokens in · {result.output} out · {result.ms} ms
+          {result.model} · {result.input ?? "?"} tokens in · {result.output ?? "?"} out ·{" "}
+          {result.ms} ms
         </p>
       )}
       {error && <p role="alert">{error}</p>}

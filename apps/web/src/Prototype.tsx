@@ -26,7 +26,7 @@ import { parseGeneratedDefinition, type App } from "@forma/runtime";
 import { useSchedules } from "./useSchedules";
 import { Preview } from "./Preview";
 import { useProvider } from "./Provider";
-import { apiUrl, homeEvent, unreachable } from "./device";
+import { homeEvent } from "./device";
 
 const suggestions = [
   {
@@ -149,24 +149,7 @@ export function Prototype() {
     setResult(undefined);
     setError("");
     try {
-      const response = await fetch(apiUrl("generate"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: prompt.trim(),
-          definition: target?.app.definition,
-          ...source.request,
-        }),
-      }).catch(() => {
-        throw Error(unreachable);
-      });
-      if (!response.headers.get("content-type")?.includes("application/json"))
-        throw Error("Start Forma with pnpm dev for local generation.");
-      const data: Result = await response.json();
-      if (!response.ok) {
-        if (source.provider === "chatgpt") source.retry();
-        throw Error(data.error ?? "Generation failed. Try again.");
-      }
+      const data = await source.generate(prompt.trim(), target?.app.definition);
       const definition = parseGeneratedDefinition(data.definition);
       commit(target ? editApp(library, target.id, definition) : createApp(library, definition));
       setResult(data);

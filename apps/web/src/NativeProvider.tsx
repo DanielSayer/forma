@@ -1,0 +1,155 @@
+import { useEffect, useState } from "react";
+import { Button } from "./ui/button";
+import { apiModel, failure, formaAI, generateOnDevice, type DeviceStatus } from "./nativeAI";
+import { PlanAccount, ProviderSettings, pickModel, type Source } from "./ProviderSettings";
+
+const choice = "forma.device-provider";
+const shared = " Anyone using this tablet can create and edit apps with it until you remove it.";
+
+/** AI settings in the Android app, where the tablet itself calls OpenAI. */
+export function useNativeProvider() {
+  const [provider, setProvider] = useState<Source>(() =>
+    localStorage.getItem(choice) === "openai" ? "openai" : "chatgpt",
+  );
+  const [status, setStatus] = useState<DeviceStatus>();
+  const [model, setModel] = useState("");
+  const [error, setError] = useState("");
+  const [working, setWorking] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const refresh = () => setAttempt((n) => n + 1);
+  const plan = status?.chatgpt ?? {};
+
+  useEffect(() => {
+    let closed = false;
+    let timer: number;
+    async function check() {
+      try {
+        const next = await formaAI.status();
+        if (closed) return;
+        setStatus(next);
+        setModel(pickModel(next.chatgpt.models));
+        if (next.chatgpt.pending) timer = window.setTimeout(check, 1200);
+      } catch (e) {
+        if (!closed) setError(failure(e, "Could not read AI settings on this tablet."));
+      }
+    }
+    void check();
+    return () => {
+      closed = true;
+      clearTimeout(timer);
+    };
+  }, [attempt]);
+  useEffect(() => {
+    // Sign-in finishes in the browser, so look again when Forma comes back to the front.
+    const show = () => document.visibilityState === "visible" && refresh();
+    document.addEventListener("visibilitychange", show);
+    return () => document.removeEventListener("visibilitychange", show);
+  }, []);
+
+  async function act(task: () => Promise<unknown>, fallback: string) {
+    setWorking(true);
+    setError("");
+    try {
+      await task();
+    } catch (e) {
+      setError(failure(e, fallback));
+    } finally {
+      setWorking(false);
+      refresh();
+    }
+  }
+  const connect = () =>
+    act(() => formaAI.connectChatGPT(), "Could not start ChatGPT sign-in. Try again.");
+  const disconnect = () =>
+    act(async () => {
+      const result = await formaAI.disconnectChatGPT();
+      if (result.error) throw Error(result.error);
+    }, "Could not disconnect. Try again.");
+  const enterKey = () => act(() => formaAI.enterApiKey(), "Could not save the key. Try again.");
+  const removeKey = () => act(() => formaAI.removeApiKey(), "Could not remove the key. Try again.");
+
+  const ready = provider === "openai" ? Boolean(status?.apiKey) : Boolean(plan.account && model);
+  async function generate(prompt: string, definition?: unknown) {
+    try {
+      return await generateOnDevice(formaAI, {
+        provider,
+        model: provider === "openai" ? apiModel : model,
+        prompt,
+        definition,
+      });
+    } finally {
+      refresh();
+    }
+  }
+
+  function controls(busy: boolean) {
+    const disabled = busy || working;
+    const title =
+      provider === "openai"
+        ? "OpenAI API"
+        : (plan.models?.find((m) => m.id === model)?.name ?? "ChatGPT plan");
+    return (
+      <ProviderSettings
+        busy={busy}
+        provider={provider}
+        title={title}
+        connected={provider === "chatgpt" && ready}
+        onProvider={(next) => {
+          localStorage.setItem(choice, next);
+          setProvider(next);
+          setError("");
+        }}
+      >
+        <p>
+          Prompts and app definitions go straight from this tablet to OpenAI.{" "}
+          {provider === "openai"
+            ? "Usage is billed to your API key's OpenAI account, separately from ChatGPT." + shared
+            : "Requests use your ChatGPT plan's limits." + shared}
+        </p>
+        {(error || (provider === "chatgpt" && plan.error)) && (
+          <p role="alert">{error || plan.error}</p>
+        )}
+        {provider === "openai" ? (
+          status?.apiKey ? (
+            <>
+              <span>
+                <i className="connected" /> API key saved on this tablet
+              </span>
+              <Button variant="outline" disabled={disabled} onClick={enterKey}>
+                Replace API key
+              </Button>
+              <Button variant="outline" disabled={disabled} onClick={removeKey}>
+                Remove API key
+              </Button>
+            </>
+          ) : (
+            <Button disabled={disabled || !status} onClick={enterKey}>
+              Add API key
+            </Button>
+          )
+        ) : plan.account ? (
+          <>
+            <PlanAccount status={plan} model={model} busy={disabled} onModel={setModel} />
+            <Button variant="outline" disabled={disabled} onClick={disconnect}>
+              Disconnect
+            </Button>
+          </>
+        ) : plan.pending ? (
+          <>
+            <span>Finish signing in in the browser, then return to Forma.</span>
+            <Button variant="outline" disabled={disabled} onClick={disconnect}>
+              Cancel
+            </Button>
+          </>
+        ) : plan.retry ? (
+          <Button onClick={refresh}>Retry connection</Button>
+        ) : (
+          <Button disabled={disabled || !status} onClick={connect}>
+            Continue with ChatGPT
+          </Button>
+        )}
+      </ProviderSettings>
+    );
+  }
+  return { controls, ready, provider, generate };
+}
