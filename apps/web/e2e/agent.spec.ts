@@ -49,6 +49,29 @@ test("an online spoken question prompts for connection when signed out", async (
   expect(await saved(page)).toEqual(before);
 });
 
+test("Settings fully covers the assistant, sign-in reply and dock", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await openSettings(page);
+  await page.getByLabel("AI provider").selectOption("chatgpt");
+  await page.keyboard.press("Escape");
+  await say(page, "What does my hydration tally look like so far?");
+  await expect(page.getByText(/Sign in with ChatGPT to ask Forma/)).toBeVisible();
+  await openSettings(page);
+  const panel = page.getByRole("dialog", { name: "Settings" });
+  for (const width of [1024, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    // Hiding the desktop behind an opaque panel should leave every panel pixel unchanged.
+    const expected = await panel.screenshot({
+      animations: "disabled",
+      style: "#root { visibility: hidden }",
+    });
+    const actual = await panel.screenshot({ animations: "disabled" });
+    expect(actual.equals(expected), `Desktop visible through Settings at ${width}px`).toBe(true);
+  }
+  await panel.getByLabel("AI provider").selectOption("openai");
+  await expect(panel.getByLabel("AI provider")).toHaveValue("openai");
+});
+
 test("voice and text share context across a closed tracker and a new app without editing the focused game", async ({
   page,
 }) => {

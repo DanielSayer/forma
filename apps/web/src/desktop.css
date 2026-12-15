@@ -1,5 +1,7 @@
 .os {
   position: relative;
+  /* Keep desktop layers beneath modal panels portalled to the body. */
+  isolation: isolate;
   height: var(--screen-height);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
