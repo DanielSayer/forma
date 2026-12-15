@@ -26,7 +26,7 @@ Forma saves a personal library in this browser origin. **New app** returns to th
 ### Browser providers
 
 - **ChatGPT plan** opens [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source). Select **Continue with ChatGPT**, grant plan usage if eligible, return to Forma and choose a listed model. The prototype supports one account per local installation. After signing in, return to the same browser profile and URL to restore the connection and selected model across tabs and server restarts. A revoked or expired refresh token requires another sign-in.
-- **OpenAI API** is the default unless this browser has a saved ChatGPT session. It uses separate API billing. Put `OPENAI_API_KEY` in the ignored `apps/web/.env.local` and restart Vite. Set `FORMA_OPENAI_MODEL` there to override `gpt-5.4-mini`. Choose a model that supports structured outputs. Never prefix the key with `VITE_`.
+- **OpenAI API** is the default unless this browser has a saved ChatGPT session. It uses separate API billing. Put `OPENAI_API_KEY` in the ignored `apps/web/.env.local` and restart Vite. Set `FORMA_OPENAI_MODEL` there to override `gpt-6-luna`. Choose a model that supports structured outputs. Never prefix the key with `VITE_`.
 
 Both OpenAI options send the prompt and, for edits, the current app definition to OpenAI. Definitions can include personal information and initial values. Live state is kept separately. Forma never switches to a paid API request on failure, and the server refuses requests that name no provider. The browser remembers a private Forma session handle. Anyone using that browser profile can use the connected plan.
 

@@ -48,7 +48,7 @@ public class NativeAITest {
 
     @Test
     public void aSavedKeyIsEncryptedUsedOnlyAsABearerAndRemovable() throws Exception {
-        AIError missing = assertThrows(AIError.class, () -> ai.generate("openai", "gpt-5.4-mini", payload));
+        AIError missing = assertThrows(AIError.class, () -> ai.generate("openai", "gpt-6-luna", payload));
         assertEquals("Add an OpenAI API key in AI settings to create apps.", missing.getMessage());
         assertTrue(openai.to(Endpoints.RESPONSES).isEmpty());
 
@@ -57,20 +57,20 @@ public class NativeAITest {
         assertFalse(ai.status().toString().contains(KEY));
         for (File file : directory.listFiles()) assertFalse(new String(Files.readAllBytes(file.toPath())).contains("abcdefghij"));
 
-        Responses.Result result = ai.generate("openai", "gpt-5.4-mini", payload);
+        Responses.Result result = ai.generate("openai", "gpt-6-luna", payload);
         assertEquals("{\"name\":\"Water\"}", result.raw);
         assertEquals(Integer.valueOf(30), result.output);
         FakeOpenAI.Request sent = openai.to(Endpoints.RESPONSES).get(0);
         assertEquals("Bearer " + KEY, sent.headers.get("Authorization"));
         JSONObject body = new JSONObject(sent.body);
-        assertEquals("gpt-5.4-mini", body.getString("model"));
+        assertEquals("gpt-6-luna", body.getString("model"));
         assertFalse(body.getBoolean("store"));
         assertTrue(body.getBoolean("stream"));
         assertFalse(sent.body.contains(KEY));
 
         ai.removeKey();
         assertFalse(ai.status().getBoolean("apiKey"));
-        assertThrows(AIError.class, () -> ai.generate("openai", "gpt-5.4-mini", payload));
+        assertThrows(AIError.class, () -> ai.generate("openai", "gpt-6-luna", payload));
         assertEquals(1, openai.to(Endpoints.RESPONSES).size());
     }
 

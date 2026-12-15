@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { openApp, render, run } from "@forma/runtime";
 import { generateOpenAI } from "../server/openai";
-import { apiModel, generateOnDevice, type FormaAI } from "./nativeAI";
+import { apiModel } from "../server/apiModel";
+import { generateOnDevice, type FormaAI } from "./nativeAI";
 
 const counter = {
   name: "Stitches",

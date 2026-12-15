@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "./ui/button";
-import { apiModel, failure, formaAI, generateOnDevice, type DeviceStatus } from "./nativeAI";
+import { apiModel } from "../server/apiModel";
+import { failure, formaAI, generateOnDevice, type DeviceStatus } from "./nativeAI";
 import { PlanAccount, ProviderSettings, pickModel, type Source } from "./ProviderSettings";
 
 const choice = "forma.device-provider";
@@ -106,6 +107,11 @@ export function useNativeProvider() {
             ? "Usage is billed to your API key's OpenAI account, separately from ChatGPT." + shared
             : "Requests use your ChatGPT plan's limits." + shared}
         </p>
+        {provider === "openai" && (
+          <p>
+            API model <code>{apiModel}</code>
+          </p>
+        )}
         {(error || (provider === "chatgpt" && plan.error)) && (
           <p role="alert">{error || plan.error}</p>
         )}

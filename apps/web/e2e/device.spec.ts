@@ -152,13 +152,14 @@ test("a personal API key is added and removed natively and never falls back to C
   await expect(settings).toContainText("billed to your API key's OpenAI account");
   await settings.getByRole("button", { name: "Add API key" }).click();
   await expect(settings.getByText("API key saved on this tablet")).toBeVisible();
+  await expect(settings.getByText("gpt-6-luna")).toBeVisible();
   await expect(settings.locator("input")).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   await page.getByLabel("Prompt").fill("Count my stitches");
   await page.getByLabel("Build app").click();
   await expect(page.locator("fieldset").getByText("Stitches: 0")).toBeVisible();
-  expect((await generated(page))[0]).toMatchObject({ provider: "openai", model: "gpt-5.4-mini" });
+  expect((await generated(page))[0]).toMatchObject({ provider: "openai", model: "gpt-6-luna" });
 
   await page.evaluate(() => {
     (window as unknown as { tablet: { fail: string } }).tablet.fail =

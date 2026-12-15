@@ -1,4 +1,5 @@
 import { performance } from "node:perf_hooks";
+import { apiModel as defaultApiModel } from "./server/apiModel.ts";
 import { loadEnv, type Plugin } from "vite";
 import { chatSession } from "./server/chatgpt.ts";
 import { allowedRequest } from "./server/origin.ts";
@@ -14,7 +15,7 @@ export function generator(): Plugin {
       const chat = chatSession();
       server.httpServer?.once("close", chat.disconnect);
       const env = loadEnv(server.config.mode, server.config.envDir, ["OPENAI_", "FORMA_OPENAI_"]);
-      const apiModel = env.FORMA_OPENAI_MODEL || "gpt-5.4-mini";
+      const apiModel = env.FORMA_OPENAI_MODEL || defaultApiModel;
       server.middlewares.use("/api", async (req, res) => {
         res.setHeader("Cache-Control", "no-store");
         res.setHeader("Content-Type", "application/json");

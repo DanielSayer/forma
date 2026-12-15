@@ -23,9 +23,6 @@ export interface FormaAI {
 
 export const formaAI = registerPlugin<FormaAI>("FormaAI");
 
-/** The model the browser server uses for the separately billed API unless configured otherwise. */
-export const apiModel = "gpt-5.4-mini";
-
 export function failure(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback;
 }
