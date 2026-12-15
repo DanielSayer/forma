@@ -20,6 +20,18 @@ Keep a set of unfamiliar requests separate from the examples used to design the 
 
 ## 3. Will inexpensive Android hardware work?
 
+### First launcher run on 15 December 2026
+
+The [debug APK](android.md) ran on the Android 14 Forma_Tablet emulator at 1280 × 800 with two virtual cores, 3 GB RAM and WebView 113. The desktop ran Ollama with `gpt-oss:20b` on an RTX 3060 Ti with CPU offload. The bridge used IPv4 loopback on port 5173.
+
+1. Create a Water counter with a glasses count and Drink button. The first cold request took 44.1 seconds. Tap Drink, pin the app and ask for a Reset button. The warm edit took 8.3 seconds and retained the count of one. These are single server timings. Cold creation missed the five-second target.
+2. Remove the port forward. Android Back returned to Forma Home. Tap Drink on the widget and relaunch Forma. The widget still showed two and both buttons. In Water, “Add two glasses” raised the count to four. “How many glasses?” returned four without changing it.
+3. Choose Forma under Android Settings → Apps → Default apps → Home app. Android Home returned to the pinned widget from both Water and Settings. The system bars left the controls visible. A new checklist request with the bridge disconnected explained the connection requirement and kept Water intact.
+
+Test app relaunch before making Forma the default. Once selected, Android can bring Home straight back to the foreground, so automation may report that the app never closed. A device reboot remains unverified.
+
+### Remaining hardware checks
+
 - Verify default Home selection, reboot behaviour, returning from another app and switching back to the original launcher.
 - Test offline speech recognition at different distances, in background noise and during speaker playback.
 - Check microphone access after screen and app lifecycle changes. Measure power use and heat during extended listening.
