@@ -352,7 +352,11 @@ export function Prototype() {
             </form>
           )}
           {!focus && !source.ready && (
-            <p className="notice">Open AI settings to connect your ChatGPT plan.</p>
+            <p className="notice">
+              {source.provider === "openai"
+                ? "Open AI settings to add an OpenAI API key."
+                : "Open AI settings to connect your ChatGPT plan."}
+            </p>
           )}
           {!focus && source.provider === "openai" && (
             <p className="notice">OpenAI API usage is billed separately.</p>

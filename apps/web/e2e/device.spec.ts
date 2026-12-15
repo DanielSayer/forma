@@ -174,6 +174,7 @@ test("a personal API key is added and removed natively and never falls back to C
   await page.getByRole("dialog").getByRole("button", { name: "Remove API key" }).click();
   await expect(page.getByRole("button", { name: "Add API key" })).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.getByText("Open AI settings to add an OpenAI API key.")).toBeVisible();
   await page.getByLabel("Prompt").fill("Count by twos instead");
   await page.getByLabel("Send request").click();
   await expect(page.getByText("Connect a provider to create or edit an app.")).toBeVisible();
