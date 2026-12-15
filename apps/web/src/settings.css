@@ -34,10 +34,12 @@ aside pre {
   grid-template-columns: minmax(0, 1fr);
 }
 .settings select,
+.settings input,
 .settings button {
   height: 44px;
 }
-.settings select {
+.settings select,
+.settings input {
   display: block;
   margin-top: 8px;
   padding: 0 10px;

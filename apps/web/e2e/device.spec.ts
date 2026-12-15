@@ -152,14 +152,25 @@ test("a personal API key is added and removed natively and never falls back to C
   await expect(settings).toContainText("billed to your API key's OpenAI account");
   await settings.getByRole("button", { name: "Add API key" }).click();
   await expect(settings.getByText("API key saved on this tablet")).toBeVisible();
-  await expect(settings.getByText("gpt-6-luna")).toBeVisible();
-  await expect(settings.locator("input")).toHaveCount(0);
+  await expect(settings.getByLabel("API model ID")).toHaveValue("gpt-6-luna");
+  await expect(settings.locator("input")).toHaveCount(1);
   await page.keyboard.press("Escape");
 
   await page.getByLabel("Prompt").fill("Count my stitches");
   await page.getByLabel("Build app").click();
   await expect(page.locator("fieldset").getByText("Stitches: 0")).toBeVisible();
   expect((await generated(page))[0]).toMatchObject({ provider: "openai", model: "gpt-6-luna" });
+
+  await page.getByRole("button", { name: /AI settings/ }).click();
+  const model = settings.getByLabel("API model ID");
+  await model.fill("bad model");
+  await expect(settings.getByRole("button", { name: "Save model" })).toBeDisabled();
+  await model.fill("  custom-model  ");
+  await settings.getByRole("button", { name: "Save model" }).click();
+  await page.reload();
+  await page.getByRole("button", { name: /AI settings/ }).click();
+  await expect(model).toHaveValue("custom-model");
+  await page.keyboard.press("Escape");
 
   await page.evaluate(() => {
     (window as unknown as { tablet: { fail: string } }).tablet.fail =
@@ -168,10 +179,13 @@ test("a personal API key is added and removed natively and never falls back to C
   await page.getByLabel("Prompt").fill("Count by twos instead");
   await page.getByLabel("Send request").click();
   await expect(page.getByText("OpenAI usage or rate limit reached")).toBeVisible();
+  expect((await generated(page))[1]).toMatchObject({ provider: "openai", model: "custom-model" });
   expect(await generated(page)).toHaveLength(2);
   await expect(page.locator("fieldset").getByText("Stitches: 0")).toBeVisible();
 
   await page.getByRole("button", { name: /AI settings/ }).click();
+  await settings.getByRole("button", { name: "Reset to gpt-6-luna" }).click();
+  await expect(model).toHaveValue("gpt-6-luna");
   await page.getByRole("dialog").getByRole("button", { name: "Remove API key" }).click();
   await expect(page.getByRole("button", { name: "Add API key" })).toBeVisible();
   await page.keyboard.press("Escape");

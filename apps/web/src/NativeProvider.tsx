@@ -5,7 +5,53 @@ import { failure, formaAI, generateOnDevice, type DeviceStatus } from "./nativeA
 import { PlanAccount, ProviderSettings, pickModel, type Source } from "./ProviderSettings";
 
 const choice = "forma.device-provider";
+const apiModelKey = "forma.api-model";
 const shared = " Anyone using this tablet can create and edit apps with it until you remove it.";
+
+function ApiModelField({ value, save }: { value: string; save: (id: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const id = draft.trim();
+  const valid = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/.test(id) && !id.startsWith("sk-");
+  return (
+    <>
+      <label>
+        API model ID
+        <input
+          value={draft}
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(e) => setDraft(e.target.value)}
+          aria-invalid={!valid}
+        />
+      </label>
+      {!valid && <p role="alert">Enter a model ID such as {apiModel}.</p>}
+      {draft !== value ? (
+        <Button
+          disabled={!valid}
+          onClick={() => {
+            save(id);
+            setDraft(id);
+          }}
+        >
+          Save model
+        </Button>
+      ) : (
+        value !== apiModel && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              save(apiModel);
+              setDraft(apiModel);
+            }}
+          >
+            Reset to {apiModel}
+          </Button>
+        )
+      )}
+    </>
+  );
+}
 
 /** AI settings in the Android app, where the tablet itself calls OpenAI. */
 export function useNativeProvider() {
@@ -14,6 +60,7 @@ export function useNativeProvider() {
   );
   const [status, setStatus] = useState<DeviceStatus>();
   const [model, setModel] = useState("");
+  const [apiId, setApiId] = useState(() => localStorage.getItem(apiModelKey) || apiModel);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -74,7 +121,7 @@ export function useNativeProvider() {
     try {
       return await generateOnDevice(formaAI, {
         provider,
-        model: provider === "openai" ? apiModel : model,
+        model: provider === "openai" ? apiId : model,
         prompt,
         definition,
       });
@@ -108,9 +155,14 @@ export function useNativeProvider() {
             : "Requests use your ChatGPT plan's limits." + shared}
         </p>
         {provider === "openai" && (
-          <p>
-            API model <code>{apiModel}</code>
-          </p>
+          <ApiModelField
+            value={apiId}
+            save={(id) => {
+              if (id === apiModel) localStorage.removeItem(apiModelKey);
+              else localStorage.setItem(apiModelKey, id);
+              setApiId(id);
+            }}
+          />
         )}
         {(error || (provider === "chatgpt" && plan.error)) && (
           <p role="alert">{error || plan.error}</p>

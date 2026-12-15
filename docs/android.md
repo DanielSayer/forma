@@ -29,6 +29,8 @@ Open **AI settings** on the tablet. Set up access here even if you already conne
 - **ChatGPT plan** opens the tablet browser for [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source). Approve plan access if eligible, then return to Forma. The sign-in callback runs on the tablet itself.
 - **OpenAI API** uses separate API billing. Only use a personal key on a device you control. Anyone who can use the launcher can spend against the connected account. [OpenAI advises against deploying API keys in mobile apps](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety). Never distribute an APK with a key or share a developer credential across installations.
 
+The OpenAI API defaults to `gpt-6-luna`. To change it, edit **API model ID** and tap **Save model**. Choose a model that supports structured outputs. The override stays on this tablet across restarts. **Reset to gpt-6-luna** restores the default. ChatGPT plan model selection is separate.
+
 Creation and editing need internet access. Forma sends the request and, for edits, the current app definition to OpenAI. Definitions can contain personal information. The runtime keeps live values separately. Saved tools, widgets, local commands and questions continue to work offline.
 
 ## Verify the installation
