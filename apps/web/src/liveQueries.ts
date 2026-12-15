@@ -4,15 +4,16 @@ import {
   appsNamed,
   choice,
   describe,
-  exposed,
   inScope,
+  players,
   same,
   values,
   words,
   type Candidate,
-  type Value,
 } from "./liveValues";
 
+/** `about` is the id of the app an answer read. */
+export type Answer = { message: string; answered?: true; about?: string };
 type Query = { kind: "lead" | "score" } | { kind: "count"; target: string };
 
 const IN_APP = String.raw`(?: (?:in|on) (?:the )?(.+?)(?: app)?)?$`;
@@ -33,10 +34,11 @@ const PAST =
 
 /**
  * Answers questions about the numbers an app shows, such as "Who's winning?", from current
- * state without changing it. Only values the household can change by touch are read, so hidden
- * state and settings such as a goal stay private. `null` means the text is not such a question.
+ * state without changing it. Only numbers on screen that touch can change, now or once a hidden
+ * button returns, are read, so hidden state and settings such as a goal stay private.
+ * `null` means the text is not such a question. Refusals have no `answered` flag.
  */
-export function resolveQuery(text: string, library: Library): { message: string } | null {
+export function resolveQuery(text: string, library: Library): Answer | null {
   const input = normalize(text);
   if (PAST.test(input)) return { message: "I can't see past totals yet, only the current count." };
   const [query, app] = parse(input);
@@ -64,13 +66,13 @@ function parse(input: string): [Query | null, string | undefined] {
   return [null, undefined];
 }
 
-function count(target: string, entries: Entry[], library: Library): { message: string } {
+function count(target: string, entries: Entry[], library: Library): Answer {
   const query = words(target);
   // Answer with the name that matched, since a counter's button may say "Drink".
   const found: Candidate[] = entries.flatMap((entry) =>
     values(entry).flatMap((value) => {
       const name = value.names.find((n) => same(words(n), query));
-      if (!value.steps.length || !name) return [];
+      if (!value.readable || !name) return [];
       return [
         {
           entry,
@@ -86,27 +88,16 @@ function count(target: string, entries: Entry[], library: Library): { message: s
   const names = found.map((c) => describe(c, library));
   if (found.length > 1) return { message: `Which one: ${choice(names)}?` };
   const { entry, value } = found[0]!;
-  return { message: `${names[0]}: ${entry.app.state[value.key]}` };
+  return {
+    message: `${names[0]}: ${entry.app.state[value.key]}`,
+    answered: true,
+    about: entry.id,
+  };
 }
 
-/**
- * The players of an app: touchable values sharing the most common set of buttons, so a goal or
- * round counter with different controls is left out. Empty when two sets are equally common.
- */
-function players(entry: Entry): Value[] {
-  const groups = new Map<string, Value[]>();
-  for (const value of exposed(entry.app).values()) {
-    const buttons = [...new Set(value.steps.map((s) => s.amount))].sort((a, b) => a - b).join();
-    groups.set(buttons, [...(groups.get(buttons) ?? []), value]);
-  }
-  const sizes = [...groups.values()].map((g) => g.length).sort((a, b) => b - a);
-  if (sizes[0] === sizes[1]) return [];
-  return [...groups.values()].find((g) => g.length === sizes[0]) ?? [];
-}
-
-function compare(kind: "lead" | "score", entries: Entry[], library: Library): { message: string } {
+function compare(kind: "lead" | "score", entries: Entry[], library: Library): Answer {
   const games = entries
-    .map((entry) => ({ entry, players: players(entry) }))
+    .map((entry) => ({ entry, players: players(entry.app) }))
     .filter((g) => g.players.length > 1);
   if (!games.length) {
     const verb = kind === "lead" ? "compare" : "read";
@@ -124,7 +115,7 @@ function compare(kind: "lead" | "score", entries: Entry[], library: Library): { 
   const open = entry.id === library.active;
   if (kind === "score") {
     const list = scores.map((s) => `${s.name} ${s.score}`).join(", ");
-    return { message: open ? list : `${entry.name}: ${list}` };
+    return { message: open ? list : `${entry.name}: ${list}`, answered: true, about: entry.id };
   }
   const prefix = open ? "" : `In ${entry.name}, `;
 
@@ -133,15 +124,15 @@ function compare(kind: "lead" | "score", entries: Entry[], library: Library): { 
   if (leaders.length > 1) {
     const all = leaders.length === scores.length;
     return {
-      message: `${prefix}${and(leaders)} are tied${all ? "" : " for the lead"} with ${top}.`,
+      message: `${prefix}${choice(leaders, "and")} are tied${all ? "" : " for the lead"} with ${top}.`,
+      answered: true,
+      about: entry.id,
     };
   }
   const next = Math.max(...scores.filter((s) => s.score !== top).map((s) => s.score));
   return {
     message: `${prefix}${leaders[0]} leads by ${top - next} with ${top}.`,
+    answered: true,
+    about: entry.id,
   };
-}
-
-function and(names: string[]): string {
-  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }

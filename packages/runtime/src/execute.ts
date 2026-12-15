@@ -93,12 +93,23 @@ export type Control = {
   checked?: boolean;
   progress?: number[];
   chart?: { label: string; value: number }[];
+  /** State fields whose own value appears in this text, ignoring fields used only in conditions. */
+  shows?: string[];
 };
 export function render({ definition, state, checked }: App) {
   let remaining = 1000;
   function walk(nodes: View[], scope: Scope = {}): Control[] {
     const result: Control[] = [];
     const read = (e: unknown) => evaluate(e as Expr, state, scope);
+    function shown(e: unknown): string[] {
+      if (typeof e === "string" && /^\$[a-zA-Z]\w*$/.test(e))
+        return ["$item", "$index"].includes(e) ? [] : [e.slice(1)];
+      if (!Array.isArray(e)) return [];
+      const [op, a, b, c] = e;
+      if (op === "concat") return [...shown(a), ...shown(b)];
+      if (op === "if") return shown(read(a) ? b : c);
+      return e.length === 1 ? shown(op) : [];
+    }
     for (const [kind, a, b] of nodes) {
       if (--remaining < 0) throw Error("Too many visible controls");
       switch (kind) {
@@ -154,8 +165,10 @@ export function render({ definition, state, checked }: App) {
         case "progress":
           result.push({ kind, progress: [number(read(a)), number(read(b))] });
           break;
-        default:
-          result.push({ kind, label: String(read(a)) });
+        default: {
+          const shows = shown(a);
+          result.push({ kind, label: String(read(a)), ...(shows.length ? { shows } : {}) });
+        }
       }
     }
     return result;

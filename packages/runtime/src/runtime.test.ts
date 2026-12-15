@@ -160,3 +160,18 @@ test("a single wrapped field reference displays the current value", () => {
   expect(render(run(app, [["increment", "n", 2]]))[0].label).toBe("Count: 3");
   expect(() => openApp({ ...definition, view: [["text", ["$missing"]]] })).toThrow();
 });
+
+test("text reports only the fields whose values it displays", () => {
+  const app = openApp({
+    name: "Shown",
+    state: { a: 1, b: 2, secret: 3, open: false },
+    view: [
+      ["text", ["concat", "A: ", "$a"]],
+      ["text", ["if", "$open", "$secret", ["concat", "$b", " left"]]],
+      ["heading", ["if", ["gt", "$secret", 0], "Some", "None"]],
+      ["text", ["add", "$a", "$b"]],
+    ],
+  });
+  expect(render(app).map((c) => c.shows)).toEqual([["a"], ["b"], undefined, undefined]);
+  expect(render(run(app, [["set", "open", true]]))[1].shows).toEqual(["secret"]);
+});

@@ -1,11 +1,12 @@
 import { normalize } from "./commands";
-import { run } from "@forma/runtime";
 import type { Entry, Library } from "./library";
+import { remember, type Context } from "./context";
+import { changeOthers, OTHERS } from "./liveGroups";
+import { badAmount, MAX_PRESSES, plan, replay } from "./livePresses";
 import {
   GENERIC_UNITS,
   choice,
   describe,
-  exposed,
   inScope,
   qualify,
   same,
@@ -14,11 +15,8 @@ import {
   type Candidate,
 } from "./liveValues";
 
-export type ActionResult = { message: string } | { message: string; library: Library };
-
-/** Largest change and number of button presses one sentence may cause. */
-const MAX_AMOUNT = 1000;
-const MAX_PRESSES = 100;
+/** A reply, any changed library to save, and the context to keep for the next request. */
+export type ActionResult = { message: string; library?: Library; context?: Context };
 
 type Request = {
   amount: number | null;
@@ -29,16 +27,21 @@ type Request = {
 
 /**
  * Recognises requests to change a named number, such as "Give Sarah five points", and
- * replays the app's own +/- buttons so the result matches touching them. `null` means the
- * text is not such a request and may go to the provider as a create or edit request.
+ * replays the app's own +/- buttons so the result matches touching them. "Everyone else"
+ * changes the values compared with the last one named in `context`. `null` means the text
+ * is not such a request and may go to the provider as a create or edit request.
  */
-export function resolveAction(text: string, library: Library): ActionResult | null {
-  const request = parse(normalize(text));
-  if (!request) return null;
+export function resolveAction(
+  text: string,
+  library: Library,
+  context: Context | null = null,
+): ActionResult | null {
+  const input = normalize(text);
+  const request = parse(input);
+  if (!request) return GROUP_ATTEMPT.test(input) && !STRUCTURAL.test(input) ? HOW_MUCH : null;
   const { target, unit, implicit } = request;
   const generic = !unit || GENERIC_UNITS.has(unit);
-  if (!implicit && QUANTIFIER.test(target))
-    return generic ? { message: "I can only change one value at a time for now." } : null;
+  if (!implicit && QUANTIFIER.test(target)) return group(request, generic, library, context);
 
   const scoped = qualify(target, library);
   if ("message" in scoped) return scoped;
@@ -55,6 +58,30 @@ export function resolveAction(text: string, library: Library): ActionResult | nu
   return act(found, request, library);
 }
 
+/**
+ * Every recognised request about a group ends here rather than reaching the provider, which
+ * would treat it as an edit. Only "everyone else" with a plain amount changes anything.
+ */
+function group(
+  request: Request,
+  generic: boolean,
+  library: Library,
+  context: Context | null,
+): ActionResult {
+  const scoped = qualify(request.target, library);
+  if ("message" in scoped) return scoped;
+  const { phrase, entries } = scoped;
+  const app = / (?:in|on) (?:the )?(.+?)(?: app)?$/.exec(phrase);
+  if (!entries && app) return { message: `I couldn't find an app called "${app[1]}".` };
+  if (!OTHERS.test(phrase))
+    return { message: "I can change one value, or everyone else after you name one." };
+  if (!generic)
+    return {
+      message: `I can't tell how ${request.unit} relate to everyone else. Say a plain amount, as in "Give everyone else two".`,
+    };
+  return changeOthers(request.amount, entries, context, library);
+}
+
 function act(found: Candidate[], request: Request, library: Library): ActionResult {
   const touchable = found.filter((c) => c.value.steps.length);
   const options = touchable.length ? touchable : found;
@@ -66,53 +93,33 @@ function act(found: Candidate[], request: Request, library: Library): ActionResu
   const name = describe(options[0]!, library);
   if (!value.steps.length) return { message: `${name} has no button I can use to change it.` };
 
-  const { amount } = request;
-  if (amount === null || !Number.isInteger(amount) || amount === 0)
-    return { message: "Say a whole number to add or take away." };
-  if (Math.abs(amount) > MAX_AMOUNT)
-    return {
-      message: `I can change a value by at most ${MAX_AMOUNT} at once.`,
-    };
-  const plan = presses(
-    value.steps.map((s) => s.amount),
-    amount,
-  );
-  if (plan && plan.length > MAX_PRESSES)
+  const invalid = badAmount(request.amount);
+  if (invalid) return { message: invalid };
+  const steps = plan(value, name, request.amount!);
+  if (typeof steps === "string") return { message: steps };
+  if (steps.length > MAX_PRESSES)
     return {
       message: `That needs more than ${MAX_PRESSES} presses, so I left ${name} alone.`,
     };
-  if (!plan) {
-    const steps = [...new Set(value.steps.map((s) => signed(s.amount)))].join(", ");
-    return {
-      message: `${name} only has ${steps} buttons, so I can't change it by ${signed(amount)}.`,
-    };
-  }
 
-  const before = entry.app.state[value.key];
-  let app = entry.app;
+  let app;
   try {
-    for (const step of plan) {
-      const button = exposed(app)
-        .get(value.key)
-        ?.steps.find((s) => s.amount === step);
-      if (!button)
-        return {
-          message: `${name} stopped accepting changes, so nothing changed.`,
-        };
-      app = run(app, button.actions, button.scope);
-    }
+    app = replay(entry.app, value.key, steps, name);
   } catch (e) {
     return {
       message: `${name} couldn't be changed: ${e instanceof Error ? e.message : e}`,
     };
   }
-  const next = { ...entry, app };
+  if (typeof app === "string") return { message: app };
+  const next: Entry = { ...entry, app };
+  const changed = {
+    ...library,
+    entries: library.entries.map((e) => (e.id === entry.id ? next : e)),
+  };
   return {
-    message: `${name}: ${before} → ${app.state[value.key]}`,
-    library: {
-      ...library,
-      entries: library.entries.map((e) => (e.id === entry.id ? next : e)),
-    },
+    message: `${name}: ${entry.app.state[value.key]} → ${app.state[value.key]}`,
+    library: changed,
+    context: remember(changed, next, value.key),
   };
 }
 
@@ -127,7 +134,16 @@ const WORD_NUMBER = String.raw`(?:a |one )?hundred|(?:${TENS.join("|")})(?:[ -](
 const NUM = String.raw`(\d+(?:\.\d+)?|${WORD_NUMBER}|an?)`;
 const MORE = String.raw`(?: more| extra)?`;
 const UNIT = String.raw`(?: ([a-z]+))?`;
-const QUANTIFIER = /^(?:everyone|everybody|all|each|every|both|others|the (?:rest|others))\b/;
+const QUANTIFIER =
+  /^(?:everyone|everybody|everything|all|each|every|both|others|rest|the (?:rest|others))\b/;
+// "give everyone else some lives": a group change without an amount, unless it names a control.
+const GROUP_ATTEMPT =
+  /^(?:give|award|add|take|subtract|remove|deduct|knock)\b.*\b(?:(?:everyone|everybody|everything|all) else|the (?:others|rest)|rest of them)\b/;
+const STRUCTURAL =
+  /\b(?:buttons?|fields?|columns?|rows?|rules?|timers?|counters?|trackers?|lists?|sections?|checkbox(?:es)?|labels?|settings?|options?|themes?|modes?)\b/;
+const HOW_MUCH = {
+  message: 'Say how much to change everyone else by, as in "Give everyone else two".',
+};
 
 const FORMS: {
   pattern: RegExp;
@@ -192,10 +208,6 @@ function number(word: string): number | null {
   return one >= 0 ? one : null;
 }
 
-function signed(n: number): string {
-  return n > 0 ? `+${n}` : String(n);
-}
-
 // ---- Targets ----
 
 /** Only search the whole library from Home. */
@@ -206,26 +218,4 @@ function find(phrase: string, named: Entry[] | null, library: Library): Candidat
       .filter((value) => value.names.some((name) => same(words(name), query)))
       .map((value) => ({ entry, value })),
   );
-}
-
-/** Fewest presses of the available steps that add up to `amount`, or null. */
-function presses(steps: number[], amount: number): number[] | null {
-  const usable = [...new Set(steps)].filter((s) => Math.sign(s) === Math.sign(amount));
-  const total = Math.abs(amount);
-  const count = [0];
-  const last: number[] = [];
-  for (let n = 1; n <= total; n++) {
-    count[n] = Infinity;
-    for (const step of usable) {
-      const rest = n - Math.abs(step);
-      if (rest >= 0 && count[rest]! + 1 < count[n]!) {
-        count[n] = count[rest]! + 1;
-        last[n] = step;
-      }
-    }
-  }
-  if (count[total] === Infinity) return null;
-  const plan: number[] = [];
-  for (let n = total; n > 0; n -= Math.abs(last[n]!)) plan.push(last[n]!);
-  return plan;
 }

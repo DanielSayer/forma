@@ -1,4 +1,4 @@
-import { render, type Action, type App, type Control } from "@forma/runtime";
+import { render, type Action, type App, type Control, type View } from "@forma/runtime";
 import type { Entry, Library } from "./library";
 
 export type Step = {
@@ -10,7 +10,11 @@ export type Value = {
   key: string;
   label: string;
   names: string[];
+  /** Buttons on screen now. */
   steps: Step[];
+  /** The fixed steps the definition offers, shown or hidden, such as "1,5". */
+  kind: string;
+  readable: boolean;
 };
 export type Candidate = { entry: Entry; value: Value };
 
@@ -86,14 +90,18 @@ export function describe({ entry, value }: Candidate, library: Library): string 
   return entry.id === library.active ? value.label : `${value.label} in ${entry.name}`;
 }
 
-export function choice(names: string[]): string {
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0]!;
+export function choice(names: string[], joiner = "or"): string {
+  return names.length > 1
+    ? `${names.slice(0, -1).join(", ")} ${joiner} ${names.at(-1)}`
+    : names[0]!;
 }
 
 // ---- Discovery ----
 
 /** A visible button whose only effect is adding a fixed whole number to one value. */
-function stepOf(control: Control): { key: string; amount: number } | null {
+function stepOf(
+  control: Pick<Control, "kind" | "actions" | "scope">,
+): { key: string; amount: number } | null {
   if (control.kind !== "button" || control.actions?.length !== 1 || control.scope?.list)
     return null;
   const [op, key, arg] = control.actions[0]!;
@@ -121,13 +129,48 @@ function textName(label: string): string {
     .trim();
 }
 
-/** Numbers the household can change by touch, named by their key and the text around them. */
-export function exposed(app: App): Map<string, Value> {
-  const found = new Map<string, Value>();
+type Found = Value & { shown: boolean };
+
+/**
+ * Fixed whole-number steps the definition's buttons offer for each top-level number, including
+ * buttons a condition currently hides. This says what kind of value a field is, never that it can
+ * be changed now.
+ */
+function provenance(
+  view: View[],
+  found = new Map<string, { amounts: Set<number>; names: string[] }>(),
+) {
+  for (const [kind, a, b] of view) {
+    if (kind === "row" || kind === "stack" || kind === "grid") provenance(a as View[], found);
+    else if (kind === "when" || kind === "tone") provenance(b as View[], found);
+    if (kind !== "button") continue;
+    const step = stepOf({ kind, actions: b as Action[] });
+    if (!step) continue;
+    const entry = found.get(step.key) ?? { amounts: new Set(), names: [] };
+    entry.amounts.add(step.amount);
+    if (typeof a === "string") entry.names.push(textName(a));
+    found.set(step.key, entry);
+  }
+  return found;
+}
+
+/** Visible numbers, named by their key and the text around them, with any buttons on screen. */
+function scan(app: App): Map<string, Found> {
+  const found = new Map<string, Found>();
+  const kinds = provenance(app.definition.view);
   const get = (key: string) => {
     let value = found.get(key);
     if (!value) {
-      value = { key, label: "", names: [keyWords(key)], steps: [] };
+      const amounts = [...(kinds.get(key)?.amounts ?? [])].sort((a, b) => a - b);
+      value = {
+        key,
+        label: "",
+        names: [keyWords(key)],
+        steps: [],
+        kind: amounts.join(),
+        readable: false,
+        shown: false,
+      };
       found.set(key, value);
     }
     return value;
@@ -154,30 +197,65 @@ export function exposed(app: App): Map<string, Value> {
         keys.add(step.key);
       } else if (control.kind === "text" || control.kind === "heading") {
         const name = textName(control.label ?? "");
+        const shows = (control.shows ?? []).filter((k) => typeof app.state[k] === "number");
+        for (const key of shows) {
+          get(key).shown = true;
+          keys.add(key);
+        }
+        // "Sarah: 6" names the only number it shows.
+        if (shows.length === 1 && name) get(shows[0]!).names.push(name);
         if (name) texts.push(name);
       }
     }
-    // Only a group whose buttons all change one value may name it, so a label never names a neighbour.
+    // Only a group whose numbers are all one value may name it, so a label never names a neighbour.
     if (keys.size === 1) get([...keys][0]!).names.push(...texts);
     return { keys, texts };
   }
   visit(render(app));
   for (const value of found.values()) {
+    value.names.push(...(kinds.get(value.key)?.names ?? []));
+    // A number on screen is readable if it can be changed by touch, now or by a hidden button.
+    value.readable = value.steps.length > 0 || (value.shown && value.kind !== "");
     const text = value.names.slice(1).find((n) => words(n).length);
     value.label = text ?? value.names[0]!.replace(/^\w/, (c) => c.toUpperCase());
   }
   return found;
 }
 
-/** Touchable values, with a lone one also named by its app, then other numbers in state. */
+/** Numbers the household can change by touch right now. */
+export function exposed(app: App): Map<string, Value> {
+  return new Map([...scan(app)].filter(([, v]) => v.steps.length));
+}
+
+/** Numbers on screen that touch can change, now or once a hidden button returns. */
+export function readable(app: App): Value[] {
+  return [...scan(app).values()].filter((v) => v.readable);
+}
+
+/**
+ * The players of an app: readable values whose definition offers the same buttons, so a goal or
+ * round counter with different controls is left out. Empty when two sets are equally common.
+ */
+export function players(app: App): Value[] {
+  const groups = new Map<string, Value[]>();
+  for (const value of readable(app))
+    groups.set(value.kind, [...(groups.get(value.kind) ?? []), value]);
+  const sizes = [...groups.values()].map((g) => g.length).sort((a, b) => b - a);
+  if (sizes[0] === sizes[1]) return [];
+  return [...groups.values()].find((g) => g.length === sizes[0]) ?? [];
+}
+
+/** Readable values, with a lone touchable one also named by its app, then other numbers in state. */
 export function values(entry: Entry): Value[] {
-  const touchable = exposed(entry.app);
-  if (touchable.size === 1) [...touchable.values()][0]!.names.push(entry.name);
+  const shown = readable(entry.app);
+  const touchable = shown.filter((v) => v.steps.length);
+  if (touchable.length === 1) touchable[0]!.names.push(entry.name);
+  const known = new Set(shown.map((v) => v.key));
   const hidden = Object.entries(entry.app.state)
-    .filter(([key, v]) => typeof v === "number" && !touchable.has(key))
+    .filter(([key, v]) => typeof v === "number" && !known.has(key))
     .map(([key]): Value => {
       const label = keyWords(key).replace(/^\w/, (c) => c.toUpperCase());
-      return { key, label, names: [label], steps: [] };
+      return { key, label, names: [label], steps: [], kind: "", readable: false };
     });
-  return [...touchable.values(), ...hidden];
+  return [...shown, ...hidden];
 }

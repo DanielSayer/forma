@@ -48,7 +48,7 @@ function withApps(...definitions: unknown[]): Library {
 function say(lib: Library, ...prompts: string[]): Library {
   return prompts.reduce((current, prompt) => {
     const result = resolveAction(prompt, current);
-    if (!result || !("library" in result)) throw Error(`"${prompt}" changed nothing`);
+    if (!result?.library) throw Error(`"${prompt}" changed nothing`);
     return result.library;
   }, lib);
 }
@@ -58,7 +58,7 @@ function ask(text: string, lib: Library): string | undefined {
   const before = structuredClone(lib);
   const result = resolveQuery(text, lib);
   expect(lib).toEqual(before);
-  if (result) expect(Object.keys(result)).toEqual(["message"]);
+  if (result) expect(result).not.toHaveProperty("library");
   return result?.message;
 }
 

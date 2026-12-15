@@ -16,7 +16,8 @@ import {
 } from "lucide-react";
 import { loadLibrary, saveLibrary, createApp, editApp, type Library } from "./library";
 import { parseCommand, type Command } from "./commands";
-import { requestsNewApp, resolveRequest } from "./requests";
+import { requestsNewApp, respond } from "./requests";
+import type { Context } from "./context";
 import { applyCommand, showDue } from "./environment";
 import { pinnedWidgets } from "./home-model";
 import { Home } from "./Home";
@@ -57,6 +58,8 @@ export function Prototype() {
   const [busy, setBusy] = useState(false);
   const [focus, setFocus] = useState(false);
   const [error, setError] = useState("");
+  // What "everyone else" leaves out. Kept in memory only, so a reload forgets it.
+  const [context, setContext] = useState<Context | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   function commit(next: Library) {
     setLibrary(saveLibrary(library, next));
@@ -83,7 +86,12 @@ export function Prototype() {
       entries: library.entries.map((e) => (e.id === id ? { ...e, app: next() } : e)),
     }));
   }
+  function manage(make: () => Library) {
+    setContext(null);
+    return change(make);
+  }
   function dispatch(command: Command) {
+    setContext(null);
     if (!change(() => applyCommand(library, command))) return false;
     if (command.type === "home" || command.type === "open") {
       setCatalogue(false);
@@ -120,19 +128,17 @@ export function Prototype() {
       return;
     }
     setNotice("");
-    try {
-      const action = resolveRequest(prompt.trim(), library);
-      if (action) {
-        if ("library" in action) commit(action.library);
-        setError("");
-        setNotice(action.message);
-        setPrompt("");
-        return;
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not complete that action.");
+    const reply = respond(prompt.trim(), { library, context });
+    if (reply) {
+      setLibrary(reply.library);
+      setContext(reply.context);
+      setError(reply.error ?? "");
+      if (reply.error) return;
+      setNotice(reply.message ?? "");
+      setPrompt("");
       return;
     }
+    setContext(null);
     if (!source.ready) {
       setError("Connect a provider to create or edit an app.");
       return;
@@ -169,6 +175,7 @@ export function Prototype() {
     }
   }
   function navigate(showLibrary: boolean) {
+    setContext(null);
     if (library.active && !dispatch({ type: "home" })) return;
     setCatalogue(showLibrary);
     setFocus(false);
@@ -261,7 +268,7 @@ export function Prototype() {
           ) : catalogue || !empty ? (
             <fieldset disabled={busy}>
               {catalogue ? (
-                <LibraryView library={library} dispatch={dispatch} change={change} />
+                <LibraryView library={library} dispatch={dispatch} change={manage} />
               ) : (
                 <Home library={library} dispatch={dispatch} update={update} />
               )}

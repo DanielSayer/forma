@@ -185,7 +185,11 @@ describe("limits", () => {
     ["give coral 5000 points", "I can change a value by at most 1000 at once."],
     ["add 5 to shown", "Shown has no button I can use to change it."],
     ["give bob five points", 'I couldn\'t find "bob" to change.'],
-    ["Give everyone else two", "I can only change one value at a time for now."],
+    [
+      "Give everyone else two",
+      'Name who to leave out first, as in "Give Sarah five points", then ask again.',
+    ],
+    ["Give everyone two", "I can change one value, or everyone else after you name one."],
   ])("%s explains the limit without changing anything", (prompt, message) => {
     expect(resolveAction(prompt, withApps(plusFive))).toEqual({ message });
   });
@@ -209,13 +213,31 @@ describe("limits", () => {
     "Actually, win by ten",
     "Make a scoreboard for Daniel and Sarah",
     "add a reset button",
-    "give each player 3 lives",
+    "Give each player a reset button",
+    "Give everyone else a reset button",
+    "Add two buttons",
     "give the app a dark theme",
     "add 3 columns",
     "Open Game night",
   ])("%s is left for the provider", (prompt) => {
     expect(resolveAction(prompt, withApps(gameNight))).toBeNull();
   });
+});
+
+test.each([
+  ["Give everyone else three lives", /lives/],
+  ["Give everyone else some lives", /how much/],
+  ["give the rest of them a few", /few/],
+  ["Give everyone three lives", /one value/],
+  ["give each player 3 lives", /one value/],
+  ["Give everything else 2 lives", /lives/],
+  ["Give everyone else two points in Darts", /couldn't find an app called "darts"/],
+  ["Give everyone else three lives in Darts", /couldn't find an app called "darts"/],
+])("the group request %s is refused locally, never left for the provider", (prompt, message) => {
+  const lib = withApps(gameNight);
+  const result = resolveAction(prompt, lib);
+  expect(result?.message).toMatch(message);
+  expect(result?.library).toBeUndefined();
 });
 
 test("a missing target in the open app never changes a different app", () => {
