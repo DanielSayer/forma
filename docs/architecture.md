@@ -1,10 +1,10 @@
 # Technical direction
 
-These decisions guide the browser prototype and the eventual Android launcher.
+These decisions guide the browser prototype and Android launcher.
 
 ## Platform
 
-Develop the runtime and interface in a desktop browser first. Package the React frontend with Capacitor and use Kotlin for Android-specific capabilities. The APK should be selectable as the default Home app without rooting or flashing the device. Dedicated kiosk mode is a later option.
+The Android launcher packages the React frontend with Capacitor. Select Forma as the default Home app in Android Settings. Dedicated kiosk mode is a later option.
 
 Keep storage, speech recognition, speech synthesis, device behaviour and AI providers behind interfaces. Browser development should be possible without an Android device. A bespoke runtime owns application behaviour. Home Assistant can supply optional capabilities later.
 
@@ -20,6 +20,10 @@ Keep storage, speech recognition, speech synthesis, device behaviour and AI prov
 The model builds each application from general-purpose primitives. There is no catalogue of application types or templates. A scoreboard is a composition of labels, numbers and actions. Only the generated definition knows the rules of the game.
 
 When a request fails, identify a missing capability that would help multiple unrelated applications. For example, a timer could use an interval event and a time expression. Keep generated code execution out of the prototype. Any future sandbox requires a separate design.
+
+## Android generation
+
+The [Android launcher](android.md) uses a native Capacitor plugin to authenticate and send generation requests to OpenAI. Credentials belong to that installation. Changing the WebView origin would hide the existing library, so the bundled page retains its original local origin. Requests to OpenAI use HTTPS.
 
 ## Browser prototype
 

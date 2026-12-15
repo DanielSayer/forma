@@ -1,12 +1,16 @@
 # Forma
 
-Forma is a browser prototype for a voice-first Android launcher. Describe a tool in text and the selected model composes an interactive app from general-purpose primitives. The example prompts only fill the text box. There are no predefined applications.
+Forma is an Android launcher with a browser prototype. Describe a tool in text and the selected model composes an interactive app from general-purpose primitives. The example prompts only fill the text box. There are no predefined applications.
 
 The goal is to turn an ordinary Android tablet or phone into a home screen people can change by talking to it. They can describe a tool they need, use it by voice or touch, and change how it works later without losing their data.
 
 Read the [Forma North Star](docs/north-star.md) for the product direction, acceptance scenarios and delivery priorities.
 
-## Run the prototype
+## Run on Android
+
+[Build and install the launcher](docs/android.md), then open **AI settings** on the tablet. Forma sends generation requests directly to OpenAI over HTTPS. The tablet has its own credentials and library. It can use saved tools without a network connection.
+
+## Run in a browser
 
 Use Node.js 26 and pnpm 11.21.0. Select the provider or model name in the header to open **AI settings**.
 
@@ -17,9 +21,9 @@ pnpm dev
 
 Open the local URL printed by Vite. Enter submits a request and Shift+Enter inserts a line break. Interact with the generated controls, then describe a change. **Inspector** shows live state, the accepted definition, raw model output, token counts and model request time.
 
-Forma saves a personal library in this browser origin. **New app** returns to the creation prompt and keeps existing apps. **Home** shows launchers and live widgets. **Library** lets you search, rename, duplicate, recover deleted apps and restore earlier versions. **Undo edit** keeps data entered since the edit. See [Phase 2](docs/phase-2.md) for local commands and storage limits. Generation uses the local Vite development server and is unavailable in the static build. To run Forma as an Android Home app, see [Android launcher](docs/android.md).
+Forma saves a personal library in this browser origin. **New app** returns to the creation prompt and keeps existing apps. **Home** shows launchers and live widgets. **Library** lets you search, rename, duplicate, recover deleted apps and restore earlier versions. **Undo edit** keeps data entered since the edit. See [Phase 2](docs/phase-2.md) for local commands and storage limits. Browser generation requires the local Vite development server and is unavailable on a static website.
 
-### Providers
+### Browser providers
 
 - **ChatGPT plan** opens [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source). Select **Continue with ChatGPT**, grant plan usage if eligible, return to Forma and choose a listed model. The prototype supports one account per local installation. After signing in, return to the same browser profile and URL to restore the connection and selected model across tabs and server restarts. A revoked or expired refresh token requires another sign-in.
 - **OpenAI API** is the default unless this browser has a saved ChatGPT session. It uses separate API billing. Put `OPENAI_API_KEY` in the ignored `apps/web/.env.local` and restart Vite. Set `FORMA_OPENAI_MODEL` there to override `gpt-5.4-mini`. Choose a model that supports structured outputs. Never prefix the key with `VITE_`.

@@ -14,7 +14,7 @@ pnpm android:apk   # bundle the UI, sync it into android/ and build the debug AP
 pnpm android:sync  # bundle and sync only, for example before opening Android Studio
 ```
 
-The Android bundle is built with `vite build --mode android`. It contains no API keys. Vite only inlines `VITE_` variables and the build sets only the bridge address.
+The Android bundle is built with `vite build --mode android`. Keep credentials out of the build, including all `VITE_` variables. Installing an update over the same signed app preserves its library. Uninstalling clears local data.
 
 ## Use it as Home
 
@@ -22,24 +22,20 @@ Install the APK and launch Forma from the app drawer as usual. To make it the Ho
 
 Forma pads its layout for the status and navigation bars. Capacitor pads the WebView itself before Chromium 140 and passes real insets to the page from 140 onwards.
 
-## Create and edit through the development bridge
+## Create and edit on the tablet
 
-Apps, widgets, touch controls, local actions and questions work offline from on-device storage. Creating or editing an app needs a model. The debug build sends those requests to the development server on your computer:
+Open **AI settings** on the tablet. Set up access here even if you already connected Forma in a desktop browser. The computer can be switched off after installation.
 
-```sh
-pnpm dev:bridge                       # Vite on port 5173 accepting the Android app
-adb reverse tcp:5173 tcp:5173         # forward the device's localhost:5173 to it
-```
+- **ChatGPT plan** opens the tablet browser for [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source). Approve plan access if eligible, then return to Forma. The sign-in callback runs on the tablet itself.
+- **OpenAI API** uses separate API billing. Only use a personal key on a device you control. Anyone who can use the launcher can spend against the connected account. [OpenAI advises against deploying API keys in mobile apps](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety). Never distribute an APK with a key or share a developer credential across installations.
 
-Provider setup is the same as the browser prototype. `OPENAI_API_KEY` and ChatGPT tokens stay on the computer. ChatGPT plan sign-in from the device is untested.
+Creation and editing need internet access. Forma sends the request and, for edits, the current app definition to OpenAI. Definitions can contain personal information. The runtime keeps live values separately. Saved tools, widgets, local commands and questions continue to work offline.
 
-Without the bridge, Forma explains that it can't reach it and keeps the existing apps usable.
+## Verify the installation
 
-### Safeguards
-
-- The app always sends requests to `http://localhost:5173`. Only `adb reverse` connects that to your computer.
-- Only debug builds permit plain HTTP, and only to `localhost` and `127.0.0.1` (`android/app/src/debug`). A release build has no cleartext exception.
-- `pnpm dev` still rejects the app. `pnpm dev:bridge` additionally accepts requests from the WebView origin `http://localhost` with a loopback Host header. A page served from `http://localhost` without a port on your computer could also use it, so run the bridge only while testing.
+1. Stop Vite and remove any old port forwarding. Open the launcher and check an existing widget.
+2. Connect an account on the tablet. Ask for a counter, tap its button and pin it to Home. Ask for an edit and check that the count survives.
+3. Disconnect the account. Check that new generation requires setup and that the pinned counter still works.
 
 ## Not yet covered
 

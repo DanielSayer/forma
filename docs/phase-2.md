@@ -2,7 +2,7 @@
 
 ## Everyday use
 
-Describe a new tool on Home or in Library. In an open app, use the same input for actions, questions and edits. Choose **New app** or say "Create a new app for tasks" to start a separate tool. The existing model receives the prompt and, for edits, only the current definition. Generation still requires the development server and the selected provider. The [Phase 1 measurements](phase-1.md) describe its limitations.
+Describe a new tool on Home or in Library. In an open app, use the same input for actions, questions and edits. Choose **New app** or say "Create a new app for tasks" to start a separate tool. The existing model receives the prompt and, for edits, only the current definition. Browser generation requires the development server. The [Android launcher](android.md) contacts OpenAI directly. The [Phase 1 measurements](phase-1.md) describe its limitations.
 
 Open an app and choose **Pin to Home**, or choose **Edit Home** to arrange widgets. Each app has at most one widget. The widget presents the same controls in a limited, scrollable space. Sizes affect the available height and, on wider screens, the number of columns occupied. Reordering changes reading order across screen sizes.
 
