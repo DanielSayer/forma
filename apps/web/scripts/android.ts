@@ -13,6 +13,7 @@ function run(command: string, args: string[], cwd = root) {
 run("pnpm", ["exec", "vite", "build", "--mode", "android"]);
 run("pnpm", ["exec", "cap", "sync", "android"]);
 if (process.argv.includes("--apk")) {
-  run(windows ? "gradlew.bat" : "./gradlew", ["assembleDebug"], join(root, "android"));
+  const android = join(root, "android");
+  run(join(android, windows ? "gradlew.bat" : "gradlew"), ["assembleDebug"], android);
   console.log("\nAPK: " + join(root, "android/app/build/outputs/apk/debug/app-debug.apk"));
 }
