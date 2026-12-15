@@ -359,10 +359,10 @@
     display: none;
   }
   main:has(.home) {
-    min-height: calc(100dvh - 60px);
+    min-height: calc(var(--screen-height) - 60px);
   }
   .desktop:has(.home) .workspace {
-    height: calc(100dvh - 60px);
+    height: calc(var(--screen-height) - 60px);
     padding-top: 6px;
     padding-bottom: 10px;
   }

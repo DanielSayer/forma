@@ -26,6 +26,7 @@ import { parseGeneratedDefinition, type App } from "@forma/runtime";
 import { useSchedules } from "./useSchedules";
 import { Preview } from "./Preview";
 import { useProvider } from "./Provider";
+import { homeEvent } from "./device";
 
 const suggestions = [
   {
@@ -182,6 +183,13 @@ export function Prototype() {
     setNotice("");
     setError("");
   }
+  const goHome = useEffectEvent(() => {
+    if (!busy && !problem) navigate(false);
+  });
+  useEffect(() => {
+    window.addEventListener(homeEvent, goHome);
+    return () => window.removeEventListener(homeEvent, goHome);
+  }, []);
   return (
     <>
       {visible

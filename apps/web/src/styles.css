@@ -19,7 +19,16 @@
 * {
   border-color: #e3e4ec;
 }
+/* Capacitor sets --safe-area-inset-* on Android. Older WebViews get 0 because the app pads them. */
+:root {
+  --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --inset-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --inset-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --screen-height: calc(100dvh - var(--inset-top) - var(--inset-bottom));
+}
 body {
+  padding: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left);
   color: var(--color-foreground);
   background:
     radial-gradient(ellipse at 85% 16%, #edeaff88, transparent 50%),
@@ -89,7 +98,7 @@ nav .source {
 }
 main {
   display: flex;
-  min-height: calc(100dvh - 80px);
+  min-height: calc(var(--screen-height) - 80px);
 }
 .workspace {
   margin: auto;
@@ -257,7 +266,7 @@ input::placeholder {
     margin-left: 3px;
   }
   main {
-    min-height: calc(100dvh - 66px);
+    min-height: calc(var(--screen-height) - 66px);
   }
   .workspace {
     padding: 22px 14px 54px;
@@ -285,7 +294,7 @@ input::placeholder {
 .desktop .workspace {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 80px);
+  height: calc(var(--screen-height) - 80px);
   padding-bottom: 16px;
   width: min(100%, 1120px);
   margin: 0 auto;
@@ -299,7 +308,7 @@ input::placeholder {
 }
 @media (max-width: 690px) {
   .desktop .workspace {
-    height: calc(100dvh - 66px);
+    height: calc(var(--screen-height) - 66px);
     padding: 8px 8px 12px;
   }
 }
