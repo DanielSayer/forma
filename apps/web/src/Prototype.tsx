@@ -26,7 +26,7 @@ import { parseGeneratedDefinition, type App } from "@forma/runtime";
 import { useSchedules } from "./useSchedules";
 import { Preview } from "./Preview";
 import { useProvider } from "./Provider";
-import { homeEvent } from "./device";
+import { apiUrl, homeEvent, unreachable } from "./device";
 
 const suggestions = [
   {
@@ -149,7 +149,7 @@ export function Prototype() {
     setResult(undefined);
     setError("");
     try {
-      const response = await fetch("/api/generate", {
+      const response = await fetch(apiUrl("generate"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -157,6 +157,8 @@ export function Prototype() {
           definition: target?.app.definition,
           ...source.request,
         }),
+      }).catch(() => {
+        throw Error(unreachable);
       });
       if (!response.headers.get("content-type")?.includes("application/json"))
         throw Error("Start Forma with pnpm dev for local generation.");

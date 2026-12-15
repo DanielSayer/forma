@@ -1,6 +1,7 @@
 import { performance } from "node:perf_hooks";
 import { loadEnv, type Plugin } from "vite";
 import { chatSession } from "./server/chatgpt.ts";
+import { allowedRequest, deviceOrigin } from "./server/origin.ts";
 import { generateOpenAI, providerMessage, ProviderError } from "./server/openai.ts";
 
 const instructions = `Build an interactive app from primitives. Respond ONLY with a compact JSON object {"name":"short title","state":{...},"view":[...nodes]}. No code or markdown. Add collections and schedules only when needed. No templates.
@@ -24,19 +25,17 @@ export function generator(): Plugin {
       server.httpServer?.once("close", chat.disconnect);
       const env = loadEnv(server.config.mode, server.config.envDir, ["OPENAI_", "FORMA_"]);
       const apiModel = env.FORMA_OPENAI_MODEL || "gpt-5.4-mini";
+      const bridge = server.config.mode === "bridge";
+      if (bridge)
+        server.httpServer?.once("listening", () =>
+          server.config.logger.info(
+            "  Forma device bridge: accepting the Android debug app from " + deviceOrigin,
+          ),
+        );
       server.middlewares.use("/api", async (req, res) => {
         res.setHeader("Cache-Control", "no-store");
         res.setHeader("Content-Type", "application/json");
-        const origin = req.headers.origin;
-        if (
-          req.method !== "POST" ||
-          !origin ||
-          !["http://localhost", "http://127.0.0.1", "http://[::1]"].some(
-            (host) => origin === host + ":" + req.socket.localPort,
-          ) ||
-          new URL(origin).host !== req.headers.host ||
-          req.headers["content-type"] !== "application/json"
-        ) {
+        if (!allowedRequest(req, bridge)) {
           res.writeHead(403).end("{}");
           return;
         }

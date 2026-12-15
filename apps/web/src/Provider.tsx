@@ -2,6 +2,7 @@ import { ChevronDown, Cpu, Cloud, ExternalLink } from "lucide-react";
 import { Panel } from "./Panel";
 import { Button } from "./ui/button";
 import { useEffect, useState } from "react";
+import { apiUrl, providerNote, unreachable } from "./device";
 
 type Choice = { id: string; name: string };
 type Status = {
@@ -13,12 +14,12 @@ type Status = {
 };
 type Source = "ollama" | "openai" | "chatgpt";
 async function post(path: string, session?: string) {
-  const response = await fetch("/api/" + path, {
+  const response = await fetch(apiUrl(path), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ session }),
   });
-  if (!response.ok) throw Error("Cannot reach Forma. Start the development server and try again.");
+  if (!response.ok) throw Error(unreachable);
   return response.json();
 }
 export function useProvider() {
@@ -157,6 +158,7 @@ export function useProvider() {
                 (provider === "openai"
                   ? "API usage is billed separately."
                   : "Requests use your ChatGPT plan.")}
+            {providerNote}
           </p>
           {provider === "chatgpt" && (
             <>

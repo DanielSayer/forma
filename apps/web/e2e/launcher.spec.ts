@@ -48,3 +48,13 @@ test("system bar insets keep Home controls clear of the bars without scrolling",
     600,
   );
 });
+
+test("creating an app without the server explains that it is unreachable", async ({ page }) => {
+  await page.route("**/api/generate", (r) => r.abort());
+  await page.goto("/");
+  await page.getByLabel("Prompt").fill("Count my stitches");
+  await page.getByLabel("Prompt").press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Cannot reach Forma. Start the development server and try again.",
+  );
+});
