@@ -2,11 +2,11 @@
 
 ## Everyday use
 
-Describe a new tool on Home or in Library. In an open app, use the same input for actions, questions and edits. Choose **New app** or say "Create a new app for tasks" to start a separate tool. The existing model receives the prompt and, for edits, only the current definition. Browser generation requires the development server. The [Android launcher](android.md) contacts OpenAI directly. The [Phase 1 measurements](phase-1.md) describe its limitations.
+Describe a new tool with nothing focused. With a window focused, use the same input for actions, questions and edits. Tap the wallpaper, choose **New app** in Apps or say "Create a new app for tasks" to start a separate tool. The existing model receives the prompt and, for edits, only the current definition. Browser generation requires the development server. The [Android launcher](android.md) contacts OpenAI directly. The [Phase 1 measurements](phase-1.md) describe its limitations.
 
-Open an app and choose **Pin to Home**, or choose **Edit Home** to arrange widgets. Each app has at most one widget. The widget presents the same controls in a limited, scrollable space. Sizes affect the available height and, on wider screens, the number of columns occupied. Reordering changes reading order across screen sizes.
+Choose **Pin to Home** in an app window or under **Manage** in Apps, then choose **Edit Home** to arrange widgets. Each app has at most one widget. The widget presents the same controls in a limited, scrollable space. Sizes affect the available height and, on wider screens, the number of columns occupied. Reordering changes reading order across screen sizes.
 
-In Library, expand **Manage** to rename, duplicate, delete or inspect versions. A duplicate starts with a copy of current data and its own history. Restore a definition to change behaviour while keeping compatible values, records and added columns. Five earlier definitions are retained. **Undo edit** returns to the last definition once. Deleted apps retain their data until browser storage is cleared. Restoring one leaves its widget and weekly schedule off.
+In Apps, open **Manage** to rename, duplicate, delete or inspect versions. A duplicate starts with a copy of current data and its own history. Restore a definition to change behaviour while keeping compatible values, records and added columns. Five earlier definitions are retained. **Undo edit** returns to the last definition once. Deleted apps retain their data until browser storage is cleared. Restoring one leaves its widget and weekly schedule off.
 
 ## Local conversation
 
@@ -18,7 +18,7 @@ Try these with a tool named Points.
 - "Undo the last edit" while Points is open
 - "Show Points every Friday at 5pm" or "Cancel the schedule for Points"
 
-These are local English commands. Use a name or refer to the open app with "this". A duplicate name requires choosing an app in Library or renaming one. Use **Manage** for deletion. Say "widget" when moving or resizing from inside an app. A short reply like "5pm" does not carry over a prior request. Repeat the full command with the time.
+These are local English commands. Use a name or refer to the open app with "this". A duplicate name requires choosing an app in Apps or renaming one. Use **Manage** for deletion. Say "widget" when moving or resizing from inside an app. A short reply like "5pm" does not carry over a prior request. Repeat the full command with the time.
 
 ### Using a saved tool
 
@@ -38,8 +38,8 @@ The remembered value exists only in the open page's memory. It records the app, 
 
 - reloading the page
 - a request that fails, is refused or asks which one you meant
-- a checklist change or any other command, including pin, open, go home, undo and Library management
-- the New app, Home or Library buttons
+- a checklist change or any other command, including pin, open, go home, undo and app management
+- focusing another window or the wallpaper, or choosing New app
 - a request sent to the provider, including an edit
 - an answered question about a different app
 - a successful "everyone else" change, so repeat a named change before using it again

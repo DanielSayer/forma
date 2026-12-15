@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { appWindow, developerMode } from "./os";
 
 test("changing behaviour preserves live data across reloads and rejected edits", async ({
   page,
@@ -36,9 +37,10 @@ test("changing behaviour preserves live data across reloads and rejected edits",
       },
     });
   });
+  await developerMode(page);
   await page.goto("/");
   const prompt = page.getByLabel("Prompt");
-  const preview = page.locator("fieldset");
+  const preview = appWindow(page, "Stitches");
   await prompt.fill("Count my stitches");
   await prompt.press("Enter");
   await preview.getByText("Knit").click();
@@ -51,7 +53,7 @@ test("changing behaviour preserves live data across reloads and rejected edits",
     { prompt: "Count my stitches", provider: "openai" },
     { prompt: "Count by twos instead", definition: first, provider: "openai" },
   ]);
-  await page.getByText("Inspector", { exact: true }).click();
+  await preview.getByLabel("Inspector").click();
   await expect(page.locator("aside")).toContainText("35 out");
   await page.getByLabel("Close inspector").click();
   await prompt.fill("Change colour");
@@ -105,11 +107,13 @@ test("a list can be edited locally on a narrow screen and cleared explicitly", a
   await page.getByText("$10").click();
   await expect(page.getByText("$10")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Apps", exact: true }).click();
   await page.getByRole("button", { name: "New app" }).click();
-  await expect(page.getByRole("region", { name: "Clock" })).toBeVisible();
+  const prompt = page.getByLabel("Prompt");
+  await expect(prompt).toBeFocused();
+  await expect(prompt).toHaveAttribute("placeholder", /new app/);
   await page.reload();
-  await expect(page.getByRole("region", { name: "Clock" })).toBeVisible();
+  await expect(prompt).toHaveAttribute("placeholder", /new app/);
 });
 
 test("a generated row checkbox keeps its selection when adding another item and reloading", async ({
@@ -160,7 +164,7 @@ test("a generated row checkbox keeps its selection when adding another item and 
   await expect(page.getByLabel("Done").last()).not.toBeChecked();
 });
 
-test("focus mode retains edits and local entries while progress follows checked rows", async ({
+test("a maximised window retains edits and local entries while progress follows checked rows", async ({
   page,
 }) => {
   const definition = {
@@ -196,12 +200,20 @@ test("focus mode retains edits and local entries while progress follows checked 
   await entry.press("Enter");
   await expect(entry).toHaveValue("");
   await prompt.fill("Add reminders");
-  await page.getByRole("button", { name: "Focus on app" }).click();
-  await expect(prompt).not.toBeVisible();
+  const app = appWindow(page, "Tasks");
+  const width = async () => {
+    await app.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    return (await app.boundingBox())!.width;
+  };
+  const normal = await width();
+  await page.getByRole("button", { name: "Maximise Tasks" }).click();
+  expect(await width()).toBeGreaterThan(normal);
   await page.getByLabel("Read").check();
   await expect(page.getByText("1 of 1 completed")).toBeVisible();
-  await page.getByRole("button", { name: "Exit focus mode" }).click();
-  await expect(prompt).toHaveValue("Add reminders");
   await page.reload();
   await expect(page.getByLabel("Read")).toBeChecked();
+  expect(await width()).toBeGreaterThan(normal);
+  await page.getByRole("button", { name: "Restore Tasks" }).click();
+  expect(await width()).toBe(normal);
+  await expect(prompt).toBeVisible();
 });

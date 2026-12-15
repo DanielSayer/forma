@@ -1,4 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
+import { appWindow, developerMode } from "./os";
+
+test.beforeEach(({ page }) => developerMode(page));
 
 const players = ["Daniel", "Sarah", "Josh", "Emily"];
 
@@ -57,10 +60,11 @@ test("four-player game night by touch and conversation through the end of the ga
     const definition = scoreboard(requests.length === 1 ? 1 : 10);
     return route.fulfill({ json: { definition: definition, ms: 1 } });
   });
+  const app = appWindow(page, "Game night");
   await page.goto("/");
   await ask(page, "Keep score for Daniel, Sarah, Josh and Emily. First to 100 wins.");
   await ask(page, "Pin this to Home");
-  await page.getByRole("button", { name: "Sarah +1" }).click();
+  await app.getByRole("button", { name: "Sarah +1" }).click();
   await ask(page, "Give Sarah five points");
   await expectScores(page, [0, 6, 0, 0]);
   await ask(page, "Give everyone else two");
@@ -73,7 +77,7 @@ test("four-player game night by touch and conversation through the end of the ga
   await expect(reply).toHaveText("Sarah leads by 4 with 6.");
   expect(await saved(page)).toBe(before);
 
-  await page.getByLabel("Inspector").click();
+  await app.getByLabel("Inspector").click();
   await expect(page.getByRole("heading", { name: "Definition, revision 1" })).toBeVisible();
   await page.keyboard.press("Escape");
   await ask(page, "Go home");
@@ -87,19 +91,19 @@ test("four-player game night by touch and conversation through the end of the ga
   await expectScores(page, [2, 6, 2, 2]);
 
   await ask(page, "Actually, win by ten");
-  await expect(page.getByText("Undo edit")).toBeVisible();
+  await expect(app.getByRole("button", { name: "Undo edit" })).toBeVisible();
   await expectScores(page, [2, 6, 2, 2]);
   await ask(page, "Give Daniel 93 points");
   await ask(page, "Give Sarah 94 points");
   await expectScores(page, [95, 100, 2, 2]);
-  await expect(page.getByRole("button", { name: "Sarah +1" })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Sarah +1" })).toBeVisible();
   await ask(page, "Give Sarah five points");
-  await expect(page.getByRole("heading", { name: "Sarah wins" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Sarah wins" })).toBeVisible();
   await expect(page.getByRole("button", { name: /\+1/ })).toHaveCount(0);
   await expectScores(page, [95, 105, 2, 2]);
 
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Sarah wins" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Sarah wins" })).toBeVisible();
   const final = await saved(page);
   await ask(page, "What's the score?");
   await expect(reply).toHaveText("Daniel 95, Sarah 105, Josh 2, Emily 2");

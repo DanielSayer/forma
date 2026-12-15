@@ -78,7 +78,7 @@ test("record history, computed totals and chart survive navigation, edits and un
   const chart = page.getByRole("list", { name: "Bar chart" });
   await expect(chart).toContainText("2026-12-12");
   await expect(chart).toContainText("25");
-  await page.getByText("Undo edit").tap();
+  await page.getByRole("button", { name: "Undo edit" }).tap();
   await page.getByText("Log", { exact: true }).tap();
   await expect(page.getByText("2026-12-12 09:15")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
@@ -116,7 +116,7 @@ test("visible timers share live input and stop after an edit removes the schedul
   await expect(page.getByText("Ticks 2")).toBeVisible();
   await prompt.fill("Stop the clock");
   await prompt.press("Enter");
-  await expect(page.getByText("Undo edit")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo edit" })).toBeVisible();
   await page.clock.runFor(3000);
   await page.reload();
   await expect(page.getByText("Ticks 2")).toBeVisible();

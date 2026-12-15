@@ -1,32 +1,33 @@
+import {
+  useState,
+  useRef,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { Check, Droplets, LayoutGrid, ListChecks, Pencil, Settings2, Trophy } from "lucide-react";
+import { parseGeneratedDefinition, type App } from "@forma/runtime";
 import { Button } from "./ui/button";
 import { Inspector, type Result } from "./Inspector";
-import { useState, useRef, useEffect, useEffectEvent } from "react";
-import {
-  Undo2,
-  ArrowUp,
-  Plus,
-  LoaderCircle,
-  Droplets,
-  ListChecks,
-  Trophy,
-  Sparkles,
-  ArrowUpRight,
-  Maximize2,
-  Minimize2,
-} from "lucide-react";
 import { loadLibrary, saveLibrary, createApp, editApp, type Library } from "./library";
 import { parseCommand, type Command } from "./commands";
 import { requestsNewApp, respond } from "./requests";
 import type { Context } from "./context";
 import { applyCommand, showDue } from "./environment";
-import { pinnedWidgets } from "./home-model";
+import { pinnedWidgets, visibleEntries } from "./home-model";
 import { Home } from "./Home";
-import { LibraryView } from "./LibraryView";
-import { parseGeneratedDefinition, type App } from "@forma/runtime";
+import { AppDrawer } from "./AppDrawer";
+import { AppWindow } from "./AppWindow";
+import { Assistant, Bubble } from "./Assistant";
+import { Notifications } from "./Notifications";
+import { Settings, useDeveloperMode } from "./Settings";
+import { StatusBar, useNow } from "./StatusBar";
 import { useSchedules } from "./useSchedules";
-import { Preview } from "./Preview";
 import { useProvider } from "./Provider";
 import { homeEvent } from "./device";
+import * as layout from "./windows";
+import "./desktop.css";
 
 const suggestions = [
   {
@@ -45,32 +46,64 @@ const suggestions = [
     text: "Make a packing list with a text field to add items and a remove button beside each item.",
   },
 ];
+
 export function Prototype() {
   const source = useProvider();
+  const now = useNow();
+  const [developer, setDeveloper] = useDeveloperMode();
   const [library, setLibrary] = useState(loadLibrary);
-  const [catalogue, setCatalogue] = useState(false);
+  const [frames, setFrames] = useState(layout.loadFrames);
+  const [area, setArea] = useState<layout.Area>(() => ({
+    w: window.innerWidth,
+    h: window.innerHeight - 150,
+  }));
+  const [drawer, setDrawer] = useState(false);
+  const [arranging, setArranging] = useState(false);
   const [notice, setNotice] = useState("");
-  const revision = library.entries.find((e) => e.id === library.active && !e.deleted);
-  const app = revision?.app;
-  const problem = library.problem;
-  const empty = !library.entries.some((e) => !e.deleted);
   const [prompt, setPrompt] = useState("");
-  const [result, setResult] = useState<Result>();
+  const [result, setResult] = useState<Result & { id: string }>();
   const [busy, setBusy] = useState(false);
-  const [focus, setFocus] = useState(false);
   const [error, setError] = useState("");
   // What "everyone else" leaves out. Kept in memory only, so a reload forgets it.
   const [context, setContext] = useState<Context | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const problem = library.problem;
+  const live = visibleEntries(library);
+  const empty = !live.length;
+  const revision = live.find((e) => e.id === library.active);
+  // Rendered in library order with stacking from `frames`. Reordering DOM nodes on every raise
+  // would replay the opening animation.
+  const windows = live.flatMap((entry) => {
+    const layer = frames.findIndex((f) => f.id === entry.id);
+    return layer < 0 ? [] : [{ frame: frames[layer], entry, layer }];
+  });
+
+  useLayoutEffect(() => {
+    const element = stage.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([e]) =>
+      setArea({ w: e.contentRect.width, h: e.contentRect.height }),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    const ids = new Set(live.map((e) => e.id));
+    setFrames((current) => layout.sync(current, ids, library.active, area));
+    // Only the library decides which windows exist. Resizing must not reopen anything.
+  }, [library]);
+  useEffect(() => layout.saveFrames(frames), [frames]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 8000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   function commit(next: Library) {
     setLibrary(saveLibrary(library, next));
     setError("");
     setNotice("");
-    if (next.active !== library.active) {
-      setFocus(false);
-      setCatalogue(false);
-      setResult(undefined);
-    }
   }
   function change(make: () => Library) {
     try {
@@ -94,20 +127,33 @@ export function Prototype() {
   function dispatch(command: Command) {
     setContext(null);
     if (!change(() => applyCommand(library, command))) return false;
+    if (command.type === "home") setFrames([]);
     if (command.type === "home" || command.type === "open") {
-      setCatalogue(false);
-      setFocus(false);
+      setDrawer(false);
+      setArranging(false);
     }
-    if (command.type === "schedule") setNotice("Weekly schedule saved. Manage it on Home.");
+    if (command.type === "schedule") setNotice("Weekly schedule saved. Find it under the bell.");
     if (command.type === "undo") setResult(undefined);
     return true;
   }
+  function focus(id: string | null) {
+    if (library.active === id) return;
+    setContext(null);
+    change(() => ({ ...library, active: id }));
+  }
+  function closeWindow(id: string) {
+    const rest = layout.close(frames, id);
+    setFrames(rest);
+    if (library.active === id) focus(rest.at(-1)?.id ?? null);
+  }
+
   const paused = busy || Boolean(error) || Boolean(problem);
-  const visible = revision
-    ? [revision]
-    : catalogue
-      ? []
-      : pinnedWidgets(library).map(({ entry }) => entry);
+  const running = new Map(
+    [...windows.map((w) => w.entry), ...pinnedWidgets(library).map((w) => w.entry)].map((e) => [
+      e.id,
+      e,
+    ]),
+  );
   const checkTime = useEffectEvent(() => {
     if (paused || document.hidden) return;
     const next = showDue(library, new Date());
@@ -118,6 +164,7 @@ export function Prototype() {
     const timer = setInterval(checkTime, 1000);
     return () => clearInterval(timer);
   }, [library.reminders.length]);
+
   const command = prompt.trim() ? parseCommand(prompt.trim(), library) : null;
   async function submit() {
     if (!prompt.trim() || busy) return;
@@ -146,13 +193,15 @@ export function Prototype() {
     }
     const target = requestsNewApp(prompt) ? undefined : revision;
     setBusy(true);
-    setResult(undefined);
     setError("");
     try {
       const data = await source.generate(prompt.trim(), target?.app.definition);
       const definition = parseGeneratedDefinition(data.definition);
-      commit(target ? editApp(library, target.id, definition) : createApp(library, definition));
-      setResult(data);
+      const next = target
+        ? editApp(library, target.id, definition)
+        : createApp(library, definition);
+      commit(next);
+      setResult({ ...data, id: next.active! });
       setPrompt("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Generation failed. Try again.");
@@ -160,237 +209,235 @@ export function Prototype() {
       setBusy(false);
     }
   }
-  function navigate(showLibrary: boolean) {
-    setContext(null);
-    if (library.active && !dispatch({ type: "home" })) return;
-    setCatalogue(showLibrary);
-    setFocus(false);
-    setNotice("");
-    setError("");
+  function newApp() {
+    setDrawer(false);
+    focus(null);
+    setPrompt("");
+    requestAnimationFrame(() => input.current?.focus());
   }
   const goHome = useEffectEvent(() => {
-    if (!busy && !problem) navigate(false);
+    if (busy || problem) return;
+    if (drawer) return setDrawer(false);
+    setArranging(false);
+    setNotice("");
+    setError("");
+    dispatch({ type: "home" });
   });
   useEffect(() => {
     window.addEventListener(homeEvent, goHome);
     return () => window.removeEventListener(homeEvent, goHome);
   }, []);
+
+  const placeholder = revision
+    ? `Ask or change ${revision.name}…`
+    : empty
+      ? "What would you like me to do?"
+      : "Ask Forma or describe a new app…";
+  const widgetCount = pinnedWidgets(library).length;
+
   return (
-    <>
-      {visible
+    <div className="os" data-drawer={drawer}>
+      {[...running.values()]
         .filter((e) => e.app.definition.schedules?.length)
         .map((e) => (
           <AppTimer key={e.id} app={e.app} paused={paused} update={(next) => update(e.id, next)} />
         ))}
-      <header>
-        <h1>
-          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-            <path fill="#5346e8" d="M2 11Q2 2 11 2H31Q31 11 22 11Z" />
-            <path fill="#7765fc" d="M2 21Q2 13 10 13H23Q23 21 15 21Z" />
-            <path fill="#988cff" d="M2 31V23H12Q12 31 2 31Z" />
-          </svg>
-          Forma
-        </h1>
-        <nav>
-          {!problem && (
-            <>
-              <Button
-                disabled={busy}
-                variant={!app && !catalogue ? "secondary" : "ghost"}
-                onClick={() => navigate(false)}
-              >
-                Home
-              </Button>
-              <Button
-                disabled={busy}
-                variant={catalogue ? "secondary" : "ghost"}
-                onClick={() => navigate(true)}
-              >
-                Library
-              </Button>
-            </>
-          )}
-          {source.controls(busy)}
-          <span className="divider" />
-          <Inspector revision={revision} result={result} error={error} />
-          {!problem && (app || catalogue || !empty) && (
-            <Button
-              className="new-app"
-              disabled={busy}
-              onClick={() => {
-                navigate(false);
-                setPrompt("");
-                requestAnimationFrame(() => input.current?.focus());
-              }}
-              aria-label="New app"
-            >
-              <Plus />
-              <span>New app</span>
-            </Button>
-          )}
-        </nav>
-      </header>
-      <main
-        className={focus ? "focused" : app ? "editing" : catalogue || !empty ? "desktop" : "start"}
-      >
-        <div className="workspace">
-          {problem ? (
-            <section role="alert">
-              <p>{problem}</p>
-              <Button onClick={() => setLibrary(loadLibrary())}>Retry</Button>
-            </section>
-          ) : app ? (
-            <fieldset disabled={busy}>
-              <Preview
-                app={app}
-                title={revision?.name}
-                update={(next) => update(revision!.id, next)}
-                expand={
-                  <Button
-                    variant="outline"
-                    className="expand"
-                    size="icon"
-                    aria-label={focus ? "Exit focus mode" : "Focus on app"}
-                    onClick={() => setFocus(!focus)}
-                  >
-                    {focus ? <Minimize2 /> : <Maximize2 />}
+      <div className="os-top">
+        <Notifications library={library} now={now} dispatch={dispatch} />
+        {!problem && (
+          <Assistant
+            input={input}
+            prompt={prompt}
+            placeholder={placeholder}
+            busy={busy}
+            canSend={Boolean(prompt.trim()) && !(empty && !command && !source.ready)}
+            sendLabel={empty ? "Build app" : "Send request"}
+            onPrompt={setPrompt}
+            onSubmit={() => void submit()}
+          >
+            {busy && (
+              <Bubble>
+                <p role="status" className="thinking">
+                  {revision && !requestsNewApp(prompt) ? "Changing " + revision.name : "Making it"}…
+                </p>
+              </Bubble>
+            )}
+            {notice && (
+              <Bubble onDismiss={() => setNotice("")}>
+                <p className="notice" role="status">
+                  {notice}
+                </p>
+              </Bubble>
+            )}
+            {error && (
+              <Bubble tone="error" onDismiss={() => setError("")}>
+                <p role="alert">{error}</p>
+                {[...running.values()].some((e) => e.app.definition.schedules?.length) && (
+                  <Button variant="outline" size="sm" onClick={() => setError("")}>
+                    Resume paused timers
                   </Button>
-                }
+                )}
+              </Bubble>
+            )}
+            {empty && !busy && !notice && !error && (
+              <div className="ideas">
+                {suggestions.map(({ icon: Icon, title, text }) => (
+                  <button
+                    type="button"
+                    className="idea glass"
+                    key={title}
+                    onClick={() => {
+                      setPrompt(text);
+                      input.current?.focus();
+                    }}
+                  >
+                    <Icon aria-hidden="true" />
+                    {title}
+                  </button>
+                ))}
+              </div>
+            )}
+          </Assistant>
+        )}
+      </div>
+
+      <main
+        className="os-stage"
+        ref={stage}
+        onPointerDown={(e) => {
+          const target = e.target as Element;
+          if (!target.closest(".os-window, .home-widget, button, input, a")) focus(null);
+        }}
+      >
+        {problem ? (
+          <section role="alert" className="os-problem glass">
+            <p>{problem}</p>
+            <Button onClick={() => setLibrary(loadLibrary())}>Retry</Button>
+          </section>
+        ) : (
+          <>
+            <fieldset disabled={busy} className="os-desktop">
+              <Home
+                library={library}
+                now={now}
+                arranging={arranging}
+                dispatch={dispatch}
+                update={update}
               />
             </fieldset>
-          ) : catalogue || !empty ? (
-            <fieldset disabled={busy}>
-              {catalogue ? (
-                <LibraryView library={library} dispatch={dispatch} change={manage} />
-              ) : (
-                <Home library={library} dispatch={dispatch} update={update} />
-              )}
-            </fieldset>
-          ) : (
-            <div className="intro">
-              <h2>What would you like me to do?</h2>
-            </div>
-          )}
-          {!focus && revision && (
-            <div className="flex gap-2 my-3">
-              {library.widgets.some((w) => w.id === revision.id) ? (
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => dispatch({ type: "unpin", id: revision.id })}
-                >
-                  Unpin
-                </Button>
-              ) : (
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => dispatch({ type: "pin", id: revision.id })}
-                >
-                  Pin to Home
-                </Button>
-              )}
-              {revision.previous && (
-                <Button
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => dispatch({ type: "undo", id: revision.id })}
-                >
-                  <Undo2 />
-                  Undo edit
-                </Button>
-              )}
-            </div>
-          )}
-          {notice && (
-            <p className="notice" role="status">
-              {notice}
-            </p>
-          )}
-          {!focus && !problem && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submit();
-              }}
+            {windows.map(({ frame, entry, layer }) => (
+              <AppWindow
+                key={entry.id}
+                entry={entry}
+                frame={frame}
+                layer={layer + 10}
+                area={area}
+                focused={entry.id === library.active}
+                busy={busy}
+                pinned={library.widgets.some((w) => w.id === entry.id)}
+                inspector={
+                  developer && (
+                    <Inspector
+                      revision={entry}
+                      result={result?.id === entry.id ? result : undefined}
+                    />
+                  )
+                }
+                update={(next) => update(entry.id, next)}
+                onFocus={() => focus(entry.id)}
+                onMove={(x, y) => setFrames(layout.move(frames, entry.id, x, y, area))}
+                onMax={() => setFrames(layout.toggleMax(frames, entry.id))}
+                onClose={() => closeWindow(entry.id)}
+                onPin={() =>
+                  dispatch({
+                    type: library.widgets.some((w) => w.id === entry.id) ? "unpin" : "pin",
+                    id: entry.id,
+                  })
+                }
+                onUndo={() => dispatch({ type: "undo", id: entry.id })}
+              />
+            ))}
+          </>
+        )}
+      </main>
+
+      <div
+        className="os-bottom"
+        onPointerDown={problem ? undefined : swipeUp(() => setDrawer(true))}
+      >
+        <div className="os-dock-left">
+          {widgetCount > 0 && !problem && (
+            <Button
+              variant="ghost"
+              className="glass dock-button"
+              aria-pressed={arranging}
+              onClick={() => setArranging(!arranging)}
             >
-              <Sparkles className="spark" aria-hidden="true" />
-              <textarea
-                rows={app ? 1 : 2}
-                ref={input}
-                maxLength={2000}
-                aria-label="Prompt"
-                placeholder={
-                  app
-                    ? "Ask a question, use this app or change it…"
-                    : empty
-                      ? "Describe your app…"
-                      : "Create an app or ask Forma…"
-                }
-                value={prompt}
-                disabled={busy}
-                onChange={(e) => setPrompt(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    void submit();
-                  }
-                }}
-              />
-              <span role="status" className="timing">
-                {busy ? "Generating…" : result ? (result.ms / 1000).toFixed(1) + "s" : null}
-              </span>
-              <Button
-                className="send"
-                size="icon-lg"
-                type="submit"
-                disabled={!prompt.trim() || busy || (empty && !command && !source.ready)}
-                aria-label={empty ? "Build app" : "Send request"}
-              >
-                {busy ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
-              </Button>
-            </form>
-          )}
-          {!focus && !source.ready && (
-            <p className="notice">
-              {source.provider === "openai"
-                ? "Open AI settings to add an OpenAI API key."
-                : "Open AI settings to connect your ChatGPT plan."}
-            </p>
-          )}
-          {!focus && source.provider === "openai" && (
-            <p className="notice">OpenAI API usage is billed separately.</p>
-          )}
-          {error && <p role="alert">{error}</p>}
-          {visible.some((e) => e.app.definition.schedules?.length) && error ? (
-            <Button variant="outline" onClick={() => setError("")}>
-              Resume paused timers
+              {arranging ? <Check /> : <Pencil />}
+              {arranging ? "Done" : "Edit Home"}
             </Button>
-          ) : null}
-          {!app && !problem && empty && !catalogue && (
-            <div className="ideas">
-              {suggestions.map(({ icon: Icon, title, text }) => (
-                <Button
-                  variant="outline"
-                  className="idea"
-                  key={title}
-                  disabled={busy}
-                  onClick={() => {
-                    setPrompt(text);
-                    input.current?.focus();
-                  }}
-                >
-                  <Icon />
-                  {title}
-                  <ArrowUpRight />
-                </Button>
-              ))}
-            </div>
           )}
         </div>
-      </main>
-    </>
+        {!problem && (
+          <button
+            type="button"
+            className="os-apps glass"
+            aria-expanded={drawer}
+            onClick={() => setDrawer(true)}
+          >
+            <LayoutGrid aria-hidden="true" />
+            Apps
+          </button>
+        )}
+        <StatusBar
+          now={now}
+          settings={
+            <Settings
+              trigger={
+                <button type="button" className="status-gear" aria-label="Settings">
+                  <Settings2 />
+                </button>
+              }
+              provider={source.settings(busy)}
+              developer={developer}
+              onDeveloper={setDeveloper}
+            />
+          }
+        />
+      </div>
+
+      {drawer && (
+        <AppDrawer
+          library={library}
+          developer={developer}
+          dispatch={dispatch}
+          change={manage}
+          onClose={() => setDrawer(false)}
+          onNewApp={newApp}
+        />
+      )}
+    </div>
   );
+}
+
+/** Opens the drawer when a press on the dock moves upwards, like the Android app drawer. */
+function swipeUp(open: () => void) {
+  return (e: ReactPointerEvent) => {
+    const start = e.clientY;
+    function move(m: PointerEvent) {
+      if (start - m.clientY < 40) return;
+      open();
+      end();
+    }
+    function end() {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+    }
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  };
 }
 
 function AppTimer({

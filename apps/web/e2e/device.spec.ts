@@ -115,7 +115,7 @@ test("the tablet signs in with ChatGPT and creates a working app without a compu
   await page.getByLabel("Prompt").fill("Count my stitches");
   await expect(page.getByLabel("Build app")).toBeDisabled();
 
-  await page.getByRole("button", { name: "AI settings, ChatGPT plan" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog");
   await expect(settings).toContainText("go straight from this tablet to OpenAI");
   await expect(settings).toContainText("Anyone using this tablet can create and edit apps");
@@ -126,7 +126,7 @@ test("the tablet signs in with ChatGPT and creates a working app without a compu
   await page.keyboard.press("Escape");
 
   await page.getByLabel("Build app").click();
-  const app = page.locator("fieldset");
+  const app = page.getByRole("region", { name: / window$/ });
   await app.getByRole("button", { name: "Add stitch" }).click();
   await expect(app.getByText("Stitches: 1")).toBeVisible();
 
@@ -135,8 +135,8 @@ test("the tablet signs in with ChatGPT and creates a working app without a compu
   expect(JSON.parse(request.payload).input[0].content).toContain("Count my stitches");
 
   await page.reload();
-  await expect(page.getByRole("button", { name: "AI settings, Plan Deep" })).toBeVisible();
-  await page.getByRole("button", { name: "AI settings, Plan Deep" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByLabel("ChatGPT model")).toHaveValue("plan-deep");
   await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
   await expect(page.getByRole("button", { name: "Continue with ChatGPT" })).toBeVisible();
 });
@@ -146,29 +146,31 @@ test("a personal API key is added and removed natively and never falls back to C
 }) => {
   await asTablet(page, counter);
   await page.goto("/");
-  await page.getByRole("button", { name: /AI settings/ }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog");
   await settings.getByLabel("AI provider").selectOption("openai");
   await expect(settings).toContainText("billed to your API key's OpenAI account");
   await settings.getByRole("button", { name: "Add API key" }).click();
   await expect(settings.getByText("API key saved on this tablet")).toBeVisible();
   await expect(settings.getByLabel("API model ID")).toHaveValue("gpt-6-luna");
-  await expect(settings.locator("input")).toHaveCount(1);
+  await expect(settings.getByRole("textbox")).toHaveCount(1);
   await page.keyboard.press("Escape");
 
   await page.getByLabel("Prompt").fill("Count my stitches");
   await page.getByLabel("Build app").click();
-  await expect(page.locator("fieldset").getByText("Stitches: 0")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: / window$/ }).getByText("Stitches: 0"),
+  ).toBeVisible();
   expect((await generated(page))[0]).toMatchObject({ provider: "openai", model: "gpt-6-luna" });
 
-  await page.getByRole("button", { name: /AI settings/ }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
   const model = settings.getByLabel("API model ID");
   await model.fill("bad model");
   await expect(settings.getByRole("button", { name: "Save model" })).toBeDisabled();
   await model.fill("  custom-model  ");
   await settings.getByRole("button", { name: "Save model" }).click();
   await page.reload();
-  await page.getByRole("button", { name: /AI settings/ }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
   await expect(model).toHaveValue("custom-model");
   await page.keyboard.press("Escape");
 
@@ -181,21 +183,27 @@ test("a personal API key is added and removed natively and never falls back to C
   await expect(page.getByText("OpenAI usage or rate limit reached")).toBeVisible();
   expect((await generated(page))[1]).toMatchObject({ provider: "openai", model: "custom-model" });
   expect(await generated(page)).toHaveLength(2);
-  await expect(page.locator("fieldset").getByText("Stitches: 0")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: / window$/ }).getByText("Stitches: 0"),
+  ).toBeVisible();
 
-  await page.getByRole("button", { name: /AI settings/ }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
   await settings.getByRole("button", { name: "Reset to gpt-6-luna" }).click();
   await expect(model).toHaveValue("gpt-6-luna");
   await page.getByRole("dialog").getByRole("button", { name: "Remove API key" }).click();
   await expect(page.getByRole("button", { name: "Add API key" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByText("Open AI settings to add an OpenAI API key.")).toBeVisible();
   await page.getByLabel("Prompt").fill("Count by twos instead");
   await page.getByLabel("Send request").click();
   await expect(page.getByText("Connect a provider to create or edit an app.")).toBeVisible();
 
   // Existing tools keep working locally without any provider.
-  await page.locator("fieldset").getByRole("button", { name: "Add stitch" }).click();
-  await expect(page.locator("fieldset").getByText("Stitches: 1")).toBeVisible();
+  await page
+    .getByRole("region", { name: / window$/ })
+    .getByRole("button", { name: "Add stitch" })
+    .click();
+  await expect(
+    page.getByRole("region", { name: / window$/ }).getByText("Stitches: 1"),
+  ).toBeVisible();
   expect(await generated(page)).toHaveLength(2);
 });

@@ -1,7 +1,5 @@
-import { ChevronDown, Cloud, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
-import { Panel } from "./Panel";
-import { Button } from "./ui/button";
 
 export type Source = "openai" | "chatgpt";
 export type Choice = { id: string; name: string };
@@ -20,53 +18,33 @@ export function pickModel(models: Choice[] | undefined) {
   );
 }
 
+/** Provider choice and account details, shown in Settings. */
 export function ProviderSettings({
   busy,
   provider,
-  title,
-  connected,
   onProvider,
   children,
 }: {
   busy: boolean;
   provider: Source;
-  title: string;
-  connected: boolean;
   onProvider: (next: Source) => void;
   children: ReactNode;
 }) {
   return (
-    <Panel
-      title="AI settings"
-      trigger={
-        <Button
-          variant="ghost"
+    <div className="settings">
+      <label>
+        AI provider
+        <select
           disabled={busy}
-          className="source"
-          aria-label={"AI settings, " + title}
+          value={provider}
+          onChange={(e) => onProvider(e.target.value as Source)}
         >
-          <Cloud />
-          <span className="truncate">{title}</span>
-          {connected && <i aria-label="Connected" className="connected" />}
-          <ChevronDown className="size-3.5" />
-        </Button>
-      }
-    >
-      <div className="settings">
-        <label>
-          AI provider
-          <select
-            disabled={busy}
-            value={provider}
-            onChange={(e) => onProvider(e.target.value as Source)}
-          >
-            <option value="chatgpt">ChatGPT plan</option>
-            <option value="openai">OpenAI API</option>
-          </select>
-        </label>
-        {children}
-      </div>
-    </Panel>
+          <option value="chatgpt">ChatGPT plan</option>
+          <option value="openai">OpenAI API</option>
+        </select>
+      </label>
+      {children}
+    </div>
   );
 }
 

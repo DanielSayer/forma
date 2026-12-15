@@ -130,18 +130,12 @@ export function useNativeProvider() {
     }
   }
 
-  function controls(busy: boolean) {
+  function settings(busy: boolean) {
     const disabled = busy || working;
-    const title =
-      provider === "openai"
-        ? "OpenAI API"
-        : (plan.models?.find((m) => m.id === model)?.name ?? "ChatGPT plan");
     return (
       <ProviderSettings
         busy={busy}
         provider={provider}
-        title={title}
-        connected={provider === "chatgpt" && ready}
         onProvider={(next) => {
           localStorage.setItem(choice, next);
           setProvider(next);
@@ -209,5 +203,13 @@ export function useNativeProvider() {
       </ProviderSettings>
     );
   }
-  return { controls, ready, provider, generate };
+  return {
+    settings,
+    ready,
+    provider,
+    generate,
+    setup: provider === "openai" ? enterKey : connect,
+    waiting: working || Boolean(provider === "chatgpt" && plan.pending),
+    problem: error || (provider === "chatgpt" ? plan.error : undefined),
+  };
 }

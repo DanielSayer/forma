@@ -37,7 +37,7 @@ test("undo restores behaviour after reload without rolling back user entries", a
   await page.getByLabel("Note").fill("Keep me");
   await page.getByText("Add ten").click();
   await page.reload();
-  await page.getByText("Undo edit").click();
+  await page.getByRole("button", { name: "Undo edit" }).click();
   await page.reload();
   await page.getByText("Add one").click();
   await expect(page.getByText("18", { exact: true })).toBeVisible();

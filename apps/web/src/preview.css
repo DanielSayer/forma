@@ -12,9 +12,6 @@
 fieldset {
   min-width: 0;
 }
-.editing fieldset {
-  margin-bottom: 22px;
-}
 .app-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -45,13 +42,13 @@ progress {
   border-radius: 10px;
   width: 100%;
   background: #dfdff1;
-  accent-color: #604ded;
+  accent-color: #e8784a;
 }
 progress::-webkit-progress-bar {
   background: #dfdff1;
 }
 progress::-webkit-progress-value {
-  background: #604ded;
+  background: #e8784a;
   border-radius: 10px;
   transition: width 0.2s;
 }
@@ -111,7 +108,7 @@ progress::-webkit-progress-value {
   flex: 0 1 auto;
 }
 .contents-area button[data-slot]:hover {
-  background: #4735cf;
+  background: #1b2226;
 }
 .entry {
   align-items: flex-end;
@@ -157,11 +154,11 @@ progress::-webkit-progress-value {
   cursor: pointer;
 }
 .check:hover input {
-  border-color: #6252d9;
+  border-color: #2f3a3f;
 }
 .check input:checked {
-  background: #5947e7;
-  border-color: #5947e7;
+  background: #2f3a3f;
+  border-color: #2f3a3f;
 }
 .check svg {
   position: absolute;
@@ -219,10 +216,10 @@ progress::-webkit-progress-value {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: #efedff;
-  color: #392f95;
+  background: #fbefe8;
+  color: #7a3a1d;
   padding: 12px;
-  border-inline-start: 3px solid #6354de;
+  border-inline-start: 3px solid #e8784a;
   border-radius: 6px;
 }
 .field-label {
@@ -249,5 +246,5 @@ progress::-webkit-progress-value {
 .bars li > div > div {
   height: 8px;
   border-radius: inherit;
-  background: #5947e7;
+  background: #2f3a3f;
 }

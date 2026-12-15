@@ -1,72 +1,52 @@
 .home {
-  --home-gap: clamp(12px, 2.4vw, 20px);
   container-type: inline-size;
-  width: 100%;
-  padding-bottom: 24px;
+  width: min(100%, 1180px);
+  margin: 0 auto;
   display: grid;
-  gap: clamp(24px, 4vw, 40px);
+  gap: clamp(14px, 3vh, 28px);
   min-width: 0;
 }
-.home-section {
-  container-type: inline-size;
-  min-width: 0;
+.home[data-hero="true"] {
+  min-height: 100%;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  padding-bottom: 6vh;
 }
-.home h2 {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: uppercase;
-  color: var(--color-muted-foreground);
-  margin-bottom: 12px;
+.home[data-hero="true"] .home-clock time {
+  flex-direction: column;
+  align-items: center;
 }
-.home-clock {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
+.home[data-hero="true"] .home-time {
+  font-size: clamp(72px, 20vh, 150px);
 }
 .home-clock time {
-  display: grid;
-  gap: 4px;
-}
-@media (max-width: 520px) {
-  .home-clock {
-    align-items: center;
-    gap: 8px;
-  }
-  .home-clock time {
-    flex: 1;
-  }
-  .home-clock .home-time {
-    font-size: 30px;
-    letter-spacing: -0.04em;
-  }
-  .home-clock .home-date {
-    font-size: 14px;
-  }
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  color: #2b3135;
 }
 .home-time {
-  font-size: clamp(48px, 12cqi, 88px);
-  font-weight: 560;
-  letter-spacing: -0.06em;
+  font-family: var(--font-display);
+  font-size: clamp(44px, 9vh, 76px);
+  font-weight: 500;
+  letter-spacing: -0.04em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .home-date {
-  font-size: clamp(16px, 2.4vw, 20px);
-  color: #4c506d;
+  font-size: clamp(15px, 2.4vh, 19px);
+  color: #4f585c;
   font-weight: 500;
 }
-.home .home-arrange {
-  min-height: 44px;
-}
 .home-empty {
-  color: var(--color-muted-foreground);
-  padding: 22px;
-  border: 1px dashed #cfd0e6;
-  border-radius: 20px;
-  text-align: center;
+  color: #4f585c;
+  padding: 18px 22px;
+  border-radius: 22px;
+  border: 1px dashed #ffffffb0;
+  background: #ffffff38;
+  max-width: 420px;
 }
 
 .home-grid {
@@ -79,12 +59,11 @@
   flex-direction: column;
   min-width: 0;
   container-type: inline-size;
-  border-radius: 22px;
-  background: white;
-  box-shadow:
-    0 20px 60px -30px #31277136,
-    0 3px 8px #14236006,
-    0 0 0 1px #43438e13;
+  border-radius: 26px;
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(1.4);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
   overflow: hidden;
 }
 /* The header stays put while only the body scrolls, so the title, progress and
@@ -95,16 +74,17 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  max-height: 280px;
+  max-height: 240px;
   overflow: hidden;
   box-shadow: none;
   border-radius: 0;
+  background: transparent;
 }
 .home-widget[data-size="medium"] .preview.compact {
-  max-height: 340px;
+  max-height: 300px;
 }
 .home-widget[data-size="large"] .preview.compact {
-  max-height: 480px;
+  max-height: 440px;
 }
 .home-widget .app-header {
   flex: none;
@@ -115,9 +95,10 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  font-size: 18px;
-  font-weight: 650;
-  letter-spacing: -0.04em;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.2;
 }
 .home-widget .app-header .summary {
@@ -161,8 +142,8 @@
   align-items: center;
   gap: 4px;
   padding: 6px 8px;
-  border-top: 1px solid #e8e8f3;
-  background: #f8f8fd;
+  border-top: 1px solid #ffffff90;
+  background: #ffffff60;
 }
 .home-controls > button[data-slot] {
   width: 44px;
@@ -190,192 +171,17 @@
   color: var(--color-accent-foreground);
   box-shadow: 0 1px 3px #23206a1f;
 }
-.home-sizes button:focus-visible,
-.home-launch:focus-visible {
+.home-sizes button:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--color-ring) 50%, transparent);
   outline-offset: 2px;
 }
 
-.home-launcher {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  gap: 12px;
-}
-.home-launcher li {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.home-launch {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  padding: 6px 4px;
-  border-radius: 16px;
-}
-.home-launch:hover .home-icon {
-  transform: translateY(-1px);
-  box-shadow: 0 10px 22px -10px #4636c2a0;
-}
-.home-icon {
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  border-radius: 18px;
-  background: linear-gradient(145deg, #7765fc, #5346e8);
-  color: white;
-  font-weight: 650;
-  font-size: 20px;
-  letter-spacing: -0.03em;
-  box-shadow: 0 8px 18px -10px #4636c280;
-  transition:
-    transform 0.15s,
-    box-shadow 0.15s;
-}
-.home-label {
-  max-width: 100%;
-  font-size: 13px;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.home .home-pin {
-  min-height: 44px;
-  font-size: 13px;
-}
-
-.home-reminders {
-  display: grid;
-  gap: 8px;
-}
-.home-reminders li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 6px 6px 16px;
-  border-radius: 16px;
-  background: white;
-  box-shadow: 0 0 0 1px #43438e13;
-}
-.home-reminders li > svg {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--color-primary);
-}
-.home-reminder-text {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  font-size: 14px;
-}
-.home-reminder-text > * {
-  overflow-wrap: anywhere;
-}
-.home-reminder-text span {
-  color: var(--color-muted-foreground);
-}
-.home-reminders button[data-slot] {
-  width: 44px;
-  height: 44px;
-}
-
 @container (min-width: 520px) {
   .home-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .home-widget[data-size="small"] {
-    grid-column: span 2;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   }
   .home-widget[data-size="medium"],
   .home-widget[data-size="large"] {
-    grid-column: span 4;
-  }
-}
-@media (min-width: 800px) {
-  .home {
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 30%);
-    grid-template-areas:
-      "clock clock"
-      "widgets apps"
-      "widgets upcoming";
-    grid-template-rows: auto auto 1fr;
-    align-items: start;
-    column-gap: 24px;
-    row-gap: 12px;
-    padding-bottom: 0;
-  }
-  .home-clock {
-    grid-area: clock;
-    align-items: center;
-  }
-  .home-clock time {
-    display: flex;
-    align-items: baseline;
-    gap: 14px;
-  }
-  .home-time {
-    font-size: 44px;
-  }
-  .home-date {
-    font-size: 17px;
-  }
-  .home-widgets {
-    grid-area: widgets;
-  }
-  .home-apps {
-    grid-area: apps;
-  }
-  .home-upcoming {
-    grid-area: upcoming;
-  }
-  .home h2 {
-    margin-bottom: 8px;
-  }
-  .home-launcher {
-    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-    gap: 8px;
-  }
-  .home-icon {
-    width: 52px;
-    height: 52px;
-    border-radius: 16px;
-    font-size: 18px;
-  }
-}
-
-/* Short landscape screens: reclaim header and form space while Home is shown.
-   Inspector stays reachable as an icon button. */
-@media (min-width: 761px) and (max-height: 800px) {
-  header:has(+ main .home) {
-    height: 60px;
-  }
-  header:has(+ main .home) .nav-label {
-    display: none;
-  }
-  main:has(.home) {
-    min-height: calc(var(--screen-height) - 60px);
-  }
-  .desktop:has(.home) .workspace {
-    height: calc(var(--screen-height) - 60px);
-    padding-top: 6px;
-    padding-bottom: 10px;
-  }
-  .desktop:has(.home) .workspace > form {
-    margin-top: 10px;
-  }
-  .desktop:has(.home) .workspace > .notice {
-    margin-top: 6px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-icon {
-    transition: none;
+    grid-column: span 2;
   }
 }

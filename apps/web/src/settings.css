@@ -64,3 +64,24 @@ aside pre {
   gap: 5px;
   color: #4631cc;
 }
+.toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: #191934;
+  font-weight: 600;
+  cursor: pointer;
+}
+.toggle input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: #2f3a3f;
+}
+.toggle small {
+  display: block;
+  font-weight: 400;
+  color: #555870;
+  font-size: 13px;
+  margin-top: 2px;
+}

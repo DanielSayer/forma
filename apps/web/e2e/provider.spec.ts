@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { developerMode, openSettings } from "./os";
 
 test("local generation rejects cross-origin requests before inference", async ({ request }) => {
   const response = await request.post("/api/generate", {
@@ -36,7 +37,7 @@ test("ChatGPT requires a connected session and never falls back to API billing",
 }) => {
   await page.goto("/");
   await page.getByLabel("Prompt").fill("A rainy day counter");
-  await page.getByRole("button", { name: /AI settings/ }).click();
+  await openSettings(page);
   const providers = page.getByLabel("AI provider");
   await expect(providers).toHaveValue("openai");
   await expect(providers.locator("option")).toHaveText(["ChatGPT plan", "OpenAI API"]);
@@ -44,7 +45,7 @@ test("ChatGPT requires a connected session and never falls back to API billing",
   await providers.selectOption("chatgpt");
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Build app")).toBeDisabled();
-  await page.getByRole("button", { name: /AI settings/ }).click();
+  await openSettings(page);
   await expect(page.getByRole("button", { name: "Continue with ChatGPT" })).toBeVisible();
   const response = await request.post("/api/generate", {
     headers: { Origin: baseURL! },
@@ -81,14 +82,15 @@ test("OpenAI preview uses the compiled definition while preserving raw output in
       },
     });
   });
+  await developerMode(page);
   await page.goto("/");
-  await page.getByRole("button", { name: /AI settings/ }).click();
+  await openSettings(page);
   await page.getByLabel("AI provider").selectOption("openai");
   await page.keyboard.press("Escape");
   await page.getByLabel("Prompt").fill("A timer");
   await page.getByLabel("Build app").click();
   await page.getByRole("button", { name: "Tick" }).click();
-  await expect(page.locator("fieldset")).toContainText("1");
+  await expect(page.getByRole("region", { name: / window$/ })).toContainText("1");
   await page.getByRole("button", { name: "Inspector" }).click();
   await expect(page.locator("aside")).toContainText("Raw output");
 });
@@ -109,12 +111,14 @@ test("a connected model stays selected after reload without displaying the accou
     }),
   );
   await page.goto("/");
-  await page.getByRole("button", { name: "AI settings, First" }).click();
+  await expect(page.getByText("person@example.org")).not.toBeVisible();
+  await openSettings(page);
   await expect(page.getByText("person@example.org")).toBeVisible();
   await page.getByLabel("ChatGPT model").selectOption("two");
   await page.reload();
-  await expect(page.getByRole("button", { name: "AI settings, Second" })).toBeVisible();
   await expect(page.getByText("person@example.org")).not.toBeVisible();
+  await openSettings(page);
+  await expect(page.getByLabel("ChatGPT model")).toHaveValue("two");
 });
 
 test("a new tab restores the connection and disconnect removes it across tabs", async ({
@@ -130,12 +134,14 @@ test("a new tab restores the connection and disconnect removes it across tabs", 
   await page.reload();
   const other = await context.newPage();
   await other.goto(page.url());
-  await expect(other.getByRole("button", { name: "AI settings, First" })).toBeVisible();
-  await page.getByRole("button", { name: "AI settings, First" }).click();
+  await openSettings(other);
+  await expect(other.getByText("demo")).toBeVisible();
+  await openSettings(page);
   await page.getByRole("button", { name: "Disconnect" }).click();
-  await expect(other.getByRole("button", { name: "AI settings, ChatGPT plan" })).toBeVisible();
+  await expect(other.getByRole("button", { name: "Continue with ChatGPT" })).toBeVisible();
   await other.reload();
-  await expect(other.getByRole("button", { name: "AI settings, OpenAI API" })).toBeVisible();
+  await openSettings(other);
+  await expect(other.getByLabel("AI provider")).toHaveValue("openai");
 });
 
 test("a browser that had chosen Ollama keeps its apps and ChatGPT session and uses the OpenAI API", async ({
@@ -168,16 +174,15 @@ test("a browser that had chosen Ollama keeps its apps and ChatGPT session and us
   });
   await page.reload();
 
-  await expect(page.getByRole("button", { name: "AI settings, OpenAI API" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Rain" })).toBeVisible();
-  await page.getByRole("button", { name: "Rain" }).click();
+  await expect(page.getByRole("button", { name: "Rainy day" })).toBeVisible();
   await page.getByLabel("Prompt").fill("Add a reset button");
   await page.getByLabel("Send request").click();
   await expect.poll(() => requests.length).toBe(2);
   expect(requests.map((r) => r.provider)).toEqual(["openai", "openai"]);
   expect(requests[1].session).toBeUndefined();
 
-  await page.getByRole("button", { name: "AI settings, OpenAI API" }).click();
+  await openSettings(page);
+  await expect(page.getByLabel("AI provider")).toHaveValue("openai");
   await page.getByLabel("AI provider").selectOption("chatgpt");
   await expect(page.getByText("demo")).toBeVisible();
 });

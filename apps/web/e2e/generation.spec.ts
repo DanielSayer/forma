@@ -27,7 +27,7 @@ test("a generated scoreboard shows live points and ends at the winning score acr
   const prompt = page.getByLabel("Prompt");
   await prompt.fill("Make a scoreboard for Daniel and Sarah. First to 10 wins.");
   await prompt.press("Enter");
-  const app = page.locator("fieldset");
+  const app = page.getByRole("region", { name: / window$/ });
   const score = app.getByRole("button", { name: "Sarah +1" });
   await score.click();
   await expect(app.getByText("Sarah: 1", { exact: true })).toBeVisible();
@@ -65,7 +65,7 @@ test("a structured response displays a changing household total", async ({ page 
   await page.goto("/");
   await page.getByLabel("Prompt").fill("Count loads of laundry");
   await page.getByLabel("Build app").click();
-  const app = page.locator("fieldset");
+  const app = page.getByRole("region", { name: / window$/ });
   await app.getByRole("button", { name: "Washed" }).click();
   await expect(app.getByText("Loads washed: 1")).toBeVisible();
   const prompt = page.getByLabel("Prompt");

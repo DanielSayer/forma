@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { appWindow, openFromApps } from "./os";
 
 const counter = {
   name: "Stitches",
@@ -21,12 +22,17 @@ test("pressing Android Home or Back inside an app returns to Forma Home with dat
   page,
 }) => {
   await create(page);
-  await page.evaluate(() => window.dispatchEvent(new Event("forma:home")));
-  await expect(page.getByRole("button", { name: "Edit Home" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Knit" })).toHaveCount(0);
+  const home = () => page.evaluate(() => window.dispatchEvent(new Event("forma:home")));
+  await home();
+  await expect(appWindow(page, "Stitches")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Clock" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Open Stitches" }).click();
-  await expect(page.getByText("Count: 1")).toBeVisible();
+  await page.getByRole("button", { name: "Apps", exact: true }).click();
+  await home();
+  await expect(page.getByRole("dialog", { name: "Apps" })).toHaveCount(0);
+
+  await openFromApps(page, "Stitches");
+  await expect(appWindow(page, "Stitches").getByText("Count: 1")).toBeVisible();
 });
 
 test("system bar insets keep Home controls clear of the bars without scrolling", async ({
@@ -34,16 +40,18 @@ test("system bar insets keep Home controls clear of the bars without scrolling",
 }) => {
   await page.setViewportSize({ width: 1024, height: 600 });
   await create(page);
-  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("forma:home")));
   await page.evaluate(() => {
     const style = document.documentElement.style;
     style.setProperty("--safe-area-inset-top", "24px");
     style.setProperty("--safe-area-inset-bottom", "48px");
   });
-  const header = await page.locator("header").boundingBox();
-  expect(header?.y).toBe(24);
-  const prompt = await page.getByLabel("Prompt").boundingBox();
-  expect(prompt!.y + prompt!.height).toBeLessThanOrEqual(600 - 48);
+  const bell = await page.getByRole("button", { name: /^Reminders/ }).boundingBox();
+  expect(bell!.y).toBeGreaterThanOrEqual(24);
+  for (const name of ["Apps", "Settings"]) {
+    const box = await page.getByRole("button", { name, exact: true }).boundingBox();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(600 - 48);
+  }
   expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(
     600,
   );

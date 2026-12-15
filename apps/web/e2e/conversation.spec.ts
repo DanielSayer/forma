@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { appWindow, developerMode, openSettings } from "./os";
 
 const game = {
   name: "Game night",
@@ -21,6 +22,8 @@ async function ask(page: Page, text: string) {
 }
 
 test("typed points accumulate on touch data without generating a revision", async ({ page }) => {
+  await developerMode(page);
+  const app = appWindow(page, "Game night");
   const requests: string[] = [];
   await page.route("**/api/generate", (route) => {
     requests.push(route.request().postDataJSON().prompt);
@@ -41,10 +44,10 @@ test("typed points accumulate on touch data without generating a revision", asyn
   await page.getByRole("button", { name: "Pin to Home" }).click();
   await ask(page, "Give Sarah five points");
   expect(requests).toHaveLength(1);
-  await expect(page.getByText("6", { exact: true })).toBeVisible();
+  await expect(app.getByText("6", { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByText("6", { exact: true })).toBeVisible();
-  await page.getByLabel("Inspector").click();
+  await expect(app.getByText("6", { exact: true })).toBeVisible();
+  await app.getByLabel("Inspector").click();
   await expect(page.getByRole("heading", { name: "Definition, revision 1" })).toBeVisible();
   await page.keyboard.press("Escape");
   await ask(page, "Go home");
@@ -52,9 +55,9 @@ test("typed points accumulate on touch data without generating a revision", asyn
   await expect(widget.getByText("6", { exact: true })).toBeVisible();
   await ask(page, "Open Game night");
   await ask(page, "Add a win-by-ten rule");
-  await expect(page.getByText("Updated rules")).toBeVisible();
-  await expect(page.getByText("6", { exact: true })).toBeVisible();
-  await expect(page.getByText("Undo edit")).toBeVisible();
+  await expect(app.getByText("Updated rules")).toBeVisible();
+  await expect(app.getByText("6", { exact: true })).toBeVisible();
+  await expect(app.getByRole("button", { name: "Undo edit" })).toBeVisible();
   expect(requests).toHaveLength(2);
 });
 
@@ -69,7 +72,7 @@ test("Home asks before changing either game and the open game works offline", as
     await ask(page, "Pin this to Home");
     await ask(page, "Go home");
   }
-  await page.getByRole("button", { name: /AI settings/ }).click();
+  await openSettings(page);
   await page.getByLabel("AI provider").selectOption("chatgpt");
   await page.keyboard.press("Escape");
   const before = await page.evaluate(() => localStorage.getItem("forma.library.v1"));
@@ -79,7 +82,7 @@ test("Home asks before changing either game and the open game works offline", as
   await ask(page, "Open Friday");
   await page.getByLabel("Prompt").fill("Give Sarah five points");
   await page.getByRole("button", { name: "Send request" }).click();
-  await expect(page.getByText("5", { exact: true })).toBeVisible();
+  await expect(appWindow(page, "Friday").getByText("5", { exact: true })).toBeVisible();
   await ask(page, "Go home");
   await expect(
     page.getByRole("listitem", { name: "Friday widget" }).getByText("5", { exact: true }),

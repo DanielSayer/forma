@@ -12,23 +12,14 @@ export type Result = {
   error?: string;
 };
 
-export function Inspector({
-  revision,
-  result,
-  error,
-}: {
-  revision?: Entry;
-  result?: Result;
-  error: string;
-}) {
+export function Inspector({ revision, result }: { revision?: Entry; result?: Result }) {
   const app = revision?.app;
   return (
     <Panel
       title="Inspector"
       trigger={
-        <Button variant="ghost" aria-label="Inspector">
+        <Button variant="ghost" size="icon" aria-label="Inspector">
           <CodeXml />
-          <span className="nav-label">Inspector</span>
         </Button>
       }
     >
@@ -38,7 +29,6 @@ export function Inspector({
           {result.ms} ms
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
       {app && (
         <>
           <h3>Live state</h3>

@@ -107,14 +107,11 @@ function useServerProvider() {
       throw e;
     }
   }
-  function controls(busy: boolean) {
-    const active = status.models?.find((m) => m.id === model);
+  function settings(busy: boolean) {
     return (
       <ProviderSettings
         busy={busy}
         provider={provider}
-        title={provider === "openai" ? "OpenAI API" : (active?.name ?? "ChatGPT plan")}
-        connected={provider === "chatgpt" && ready}
         onProvider={(next) => {
           localStorage.setItem("forma.local", String(next !== "chatgpt"));
           setProvider(next);
@@ -148,7 +145,15 @@ function useServerProvider() {
       </ProviderSettings>
     );
   }
-  return { controls, ready, provider, generate };
+  return {
+    settings,
+    ready,
+    provider,
+    generate,
+    setup: connect,
+    waiting: Boolean(status.pending),
+    problem: status.error,
+  };
 }
 
 /** The Android app calls OpenAI natively; the browser uses the development server. */
