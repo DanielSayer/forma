@@ -20,11 +20,11 @@ The Android bundle is built with `vite build --mode android`. Keep credentials o
 
 Install the APK and launch Forma from the app drawer as usual. To make it the Home app, press Home and choose Forma, or select it under **Settings > Apps > Default apps > Home app**. Pressing Home or Back inside an app returns to Forma Home. Back never leaves Forma. Choose another Home app in Settings to switch back.
 
-Forma pads its layout for the status and navigation bars. Capacitor pads the WebView itself before Chromium 140 and passes real insets to the page from 140 onwards.
+Forma hides Android's status and navigation bars and draws its own status bar with connection, battery, time and Settings. Swipe in from an edge to show Android's bars briefly. Forma hides them again when it regains focus. It still pads its layout for display cutouts and any bars that remain. Capacitor pads the WebView itself before Chromium 140 and passes real insets to the page from 140 onwards.
 
 ## Create and edit on the tablet
 
-Open **AI settings** on the tablet. Set up access here even if you already connected Forma in a desktop browser. The computer can be switched off after installation.
+Ask for something new on the tablet. If no account is connected, the assistant offers **Continue with ChatGPT** and runs the request once sign-in completes. To choose a provider or model, open **Settings** from the gear in the status bar. Set up access on the tablet even if you already connected Forma in a desktop browser. The computer can be switched off after installation.
 
 - **ChatGPT plan** opens the tablet browser for [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source). Approve plan access if eligible, then return to Forma. The sign-in callback runs on the tablet itself.
 - **OpenAI API** uses separate API billing. Only use a personal key on a device you control. Anyone who can use the launcher can spend against the connected account. [OpenAI advises against deploying API keys in mobile apps](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety). Never distribute an APK with a key or share a developer credential across installations.
