@@ -1,4 +1,4 @@
-import { ChevronDown, Cpu, Cloud, ExternalLink } from "lucide-react";
+import { ChevronDown, Cloud, ExternalLink } from "lucide-react";
 import { Panel } from "./Panel";
 import { Button } from "./ui/button";
 import { useEffect, useState } from "react";
@@ -12,7 +12,7 @@ type Status = {
   models?: Choice[];
   error?: string;
 };
-type Source = "ollama" | "openai" | "chatgpt";
+type Source = "openai" | "chatgpt";
 async function post(path: string, session?: string) {
   const response = await fetch(apiUrl(path), {
     method: "POST",
@@ -23,10 +23,11 @@ async function post(path: string, session?: string) {
   return response.json();
 }
 export function useProvider() {
+  // `forma.local` records a choice other than ChatGPT, so a saved session stays unused if chosen.
   const [provider, setProvider] = useState<Source>(() =>
     localStorage.getItem("forma.session") && localStorage.getItem("forma.local") !== "true"
       ? "chatgpt"
-      : "ollama",
+      : "openai",
   );
   const [session, setSession] = useState(() => localStorage.getItem("forma.session") ?? "");
   const [status, setStatus] = useState<Status>({});
@@ -103,20 +104,10 @@ export function useProvider() {
     }
   }
   const ready = provider !== "chatgpt" || Boolean(status.account && model);
-  const request =
-    provider === "ollama"
-      ? {}
-      : provider === "openai"
-        ? { provider }
-        : { provider, session, model };
+  const request = provider === "openai" ? { provider } : { provider, session, model };
   function controls(busy: boolean) {
     const active = status.models?.find((m) => m.id === model);
-    const title =
-      provider === "ollama"
-        ? "Local Ollama"
-        : provider === "openai"
-          ? "OpenAI API"
-          : (active?.name ?? "ChatGPT plan");
+    const title = provider === "openai" ? "OpenAI API" : (active?.name ?? "ChatGPT plan");
     return (
       <Panel
         title="AI settings"
@@ -127,7 +118,7 @@ export function useProvider() {
             className="source"
             aria-label={"AI settings, " + title}
           >
-            {provider === "ollama" ? <Cpu /> : <Cloud />}
+            <Cloud />
             <span className="truncate">{title}</span>
             {provider === "chatgpt" && ready && <i aria-label="Connected" className="connected" />}
             <ChevronDown className="size-3.5" />
@@ -146,18 +137,15 @@ export function useProvider() {
                 setProvider(next);
               }}
             >
-              <option value="ollama">Local Ollama</option>
               <option value="chatgpt">ChatGPT plan</option>
               <option value="openai">OpenAI API</option>
             </select>
           </label>
           <p>
-            {provider === "ollama"
-              ? "Prompts and app definitions stay on this device."
-              : "Prompts and app definitions go to OpenAI. " +
-                (provider === "openai"
-                  ? "API usage is billed separately."
-                  : "Requests use your ChatGPT plan.")}
+            {"Prompts and app definitions go to OpenAI. " +
+              (provider === "openai"
+                ? "API usage is billed separately."
+                : "Requests use your ChatGPT plan.")}
             {providerNote}
           </p>
           {provider === "chatgpt" && (

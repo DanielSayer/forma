@@ -15,6 +15,20 @@ test("empty prompts never reach the model", async ({ request, baseURL }) => {
   expect(response.status()).toBe(400);
 });
 
+test("requests without OpenAI API or ChatGPT plan are refused before any model call", async ({
+  request,
+  baseURL,
+}) => {
+  for (const provider of ["ollama", undefined]) {
+    const response = await request.post("/api/generate", {
+      headers: { Origin: baseURL! },
+      data: { prompt: "A rainy day counter", provider },
+    });
+    expect(response.status()).toBe(400);
+    expect((await response.json()).error).toContain("Choose OpenAI API or ChatGPT plan");
+  }
+});
+
 test("ChatGPT requires a connected session and never falls back to API billing", async ({
   page,
   request,
@@ -24,7 +38,8 @@ test("ChatGPT requires a connected session and never falls back to API billing",
   await page.getByLabel("Prompt").fill("A rainy day counter");
   await page.getByRole("button", { name: /AI settings/ }).click();
   const providers = page.getByLabel("AI provider");
-  await expect(providers).toHaveValue("ollama");
+  await expect(providers).toHaveValue("openai");
+  await expect(providers.locator("option")).toHaveText(["ChatGPT plan", "OpenAI API"]);
 
   await providers.selectOption("chatgpt");
   await page.keyboard.press("Escape");
@@ -120,5 +135,49 @@ test("a new tab restores the connection and disconnect removes it across tabs", 
   await page.getByRole("button", { name: "Disconnect" }).click();
   await expect(other.getByRole("button", { name: "AI settings, ChatGPT plan" })).toBeVisible();
   await other.reload();
-  await expect(other.getByRole("button", { name: "AI settings, Local Ollama" })).toBeVisible();
+  await expect(other.getByRole("button", { name: "AI settings, OpenAI API" })).toBeVisible();
+});
+
+test("a browser that had chosen Ollama keeps its apps and ChatGPT session and uses the OpenAI API", async ({
+  page,
+}) => {
+  const requests: { provider?: string; session?: string }[] = [];
+  await page.route("**/api/session", (r) =>
+    r.fulfill({ json: { account: "demo", models: [{ id: "one", name: "First" }] } }),
+  );
+  await page.route("**/api/generate", (route) => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: {
+        definition: {
+          name: "Rain",
+          state: { days: 0 },
+          view: [["button", "Rainy day", [["increment", "days", 1]]]],
+        },
+        ms: 1,
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByLabel("Prompt").fill("A rainy day counter");
+  await page.getByLabel("Build app").click();
+  await page.getByRole("button", { name: "Rainy day" }).click();
+  await page.evaluate(() => {
+    localStorage.setItem("forma.session", "saved-handle");
+    localStorage.setItem("forma.local", "true");
+  });
+  await page.reload();
+
+  await expect(page.getByRole("button", { name: "AI settings, OpenAI API" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rain" })).toBeVisible();
+  await page.getByRole("button", { name: "Rain" }).click();
+  await page.getByLabel("Prompt").fill("Add a reset button");
+  await page.getByLabel("Send request").click();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(requests.map((r) => r.provider)).toEqual(["openai", "openai"]);
+  expect(requests[1].session).toBeUndefined();
+
+  await page.getByRole("button", { name: "AI settings, OpenAI API" }).click();
+  await page.getByLabel("AI provider").selectOption("chatgpt");
+  await expect(page.getByText("demo")).toBeVisible();
 });
