@@ -4,7 +4,6 @@ import type { Case, Reply, Score } from "./types.ts";
 // Matches the server message for an OpenAI response that failed schema decoding.
 const decodeFailure = /invalid definition/i;
 
-// Archived runs may contain only the raw JSON definition.
 function extract(reply: Reply): { definition: unknown } | Score {
   const { status, body } = reply;
   if (status !== 200) {
@@ -12,11 +11,7 @@ function extract(reply: Reply): { definition: unknown } | Score {
     return { valid: false, failed: decode ? "parse" : "transport", reason: body.error };
   }
   if (body.definition !== undefined) return { definition: body.definition };
-  try {
-    return { definition: JSON.parse(body.raw ?? "") };
-  } catch {
-    return { valid: false, failed: "parse", reason: "Response is not JSON" };
-  }
+  return { valid: false, failed: "parse", reason: "Missing decoded definition" };
 }
 
 export function score(

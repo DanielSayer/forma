@@ -24,7 +24,7 @@ const byId = new Map(suite.map(({ test }) => [test.id, test]));
 const find = (id: string) => byId.get(id)!;
 const ok = (definition: unknown): Reply => ({
   status: 200,
-  body: { raw: JSON.stringify(definition) },
+  body: { definition },
   wallMs: 1,
 });
 
@@ -143,7 +143,14 @@ describe("scoring", () => {
     expect(result).toMatchObject({ valid: false, failed: "structure" });
   });
 
-  test("decoded responses and archived raw output", () => {
+  test("a live response needs a decoded definition even if its raw text looks installable", () => {
+    const body = { raw: JSON.stringify(references["water-goal"]) };
+    expect(score(runtime, find("water-goal"), { status: 200, body, wallMs: 1 }).failed).toBe(
+      "parse",
+    );
+  });
+
+  test("decoded responses and provider errors", () => {
     const test = find("water-goal");
     const reply = (status: number, body: Reply["body"]): Reply => ({ status, body, wallMs: 1 });
     expect(score(runtime, test, reply(200, { raw: "Sure! {" })).failed).toBe("parse");

@@ -33,7 +33,15 @@ const cases = new Map(suite.map(({ test }) => [test.id, test]));
 const rescored = attempts.map((a) => {
   const test = cases.get(a.case);
   if (!test) throw Error("Case no longer exists: " + a.case);
-  const body = a.status === 200 ? { raw: a.raw, definition: a.decoded } : { error: a.reason };
+  const body = a.status === 200 ? { definition: a.decoded } : { error: a.reason };
+  // Only historical local runs stored runtime definitions as raw JSON.
+  if (a.provider === "ollama" && a.status === 200 && a.raw) {
+    try {
+      body.definition = JSON.parse(a.raw);
+    } catch {
+      // Leave the definition missing so the scorer records a parse failure.
+    }
+  }
   // Drop every previous score field so none survives when the new score omits it.
   const unscored: Partial<Attempt> = { ...a };
   for (const key of ["valid", "failed", "reason", "preserved", "behaved", "failedStep"] as const)
