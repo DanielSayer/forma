@@ -4,6 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @forma/web dev",
+    "dev:bridge": "pnpm --filter @forma/web dev:bridge",
+    "android:sync": "pnpm --filter @forma/web android:sync",
+    "android:apk": "pnpm --filter @forma/web android:apk",
     "build": "pnpm typecheck && pnpm --filter @forma/web build",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint .",
