@@ -27,33 +27,46 @@ export function failure(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
+type Reply = Awaited<ReturnType<FormaAI["generate"]>>;
+type Request = { provider: Source; model: string };
+
+/** Has the tablet send one structured request built exactly as the development server builds it. */
+async function send(
+  plugin: FormaAI,
+  request: Request,
+  body: { instructions: string; content: string; format: unknown },
+  fallback: string,
+): Promise<Reply> {
+  const payload = JSON.stringify({
+    instructions: body.instructions,
+    input: [{ role: "user", content: body.content }],
+    text: { format: body.format },
+  });
+  try {
+    return await plugin.generate({ provider: request.provider, model: request.model, payload });
+  } catch (e) {
+    throw Error(failure(e, fallback));
+  }
+}
+
 /**
  * Builds the same structured request as the development server, has the tablet send it, then
  * decodes the reply with the shared schema so only a valid definition reaches the library.
  */
 export async function generateOnDevice(
   plugin: FormaAI,
-  request: { provider: Source; model: string; prompt: string; definition?: unknown },
+  request: Request & { prompt: string; definition?: unknown },
 ): Promise<Result> {
   const start = performance.now();
   // Loaded on first use so the schema and its zod helpers stay out of the browser bundle.
   const { decode, directions, format } = await import("../server/structured");
-  const payload = JSON.stringify({
-    instructions: directions,
-    input: [
-      {
-        role: "user",
-        content: JSON.stringify({ request: request.prompt, definition: request.definition }),
-      },
-    ],
-    text: { format },
-  });
-  let reply: Awaited<ReturnType<FormaAI["generate"]>>;
-  try {
-    reply = await plugin.generate({ provider: request.provider, model: request.model, payload });
-  } catch (e) {
-    throw Error(failure(e, "Generation failed. Try again."));
-  }
+  const content = JSON.stringify({ request: request.prompt, definition: request.definition });
+  const reply = await send(
+    plugin,
+    request,
+    { instructions: directions, content, format },
+    "Generation failed. Try again.",
+  );
   let definition: unknown;
   try {
     definition = decode(reply.raw);
@@ -61,4 +74,23 @@ export async function generateOnDevice(
     throw Error("OpenAI returned an invalid definition. Try simplifying the request.");
   }
   return { ...reply, definition, ms: Math.round(performance.now() - start) };
+}
+
+/** Sends a conversational turn from the tablet and returns only a validated decision. */
+export async function decideOnDevice(
+  plugin: FormaAI,
+  request: Request & { input: unknown },
+): Promise<unknown> {
+  const { decode, directions, format } = await import("../server/decision");
+  const reply = await send(
+    plugin,
+    request,
+    { instructions: directions, content: JSON.stringify(request.input), format },
+    "The assistant could not answer. Try again.",
+  );
+  try {
+    return decode(reply.raw);
+  } catch {
+    throw Error("OpenAI returned an invalid reply. Try again.");
+  }
 }

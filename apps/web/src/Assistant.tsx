@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject } from "react";
-import { ArrowUp, LoaderCircle, X } from "lucide-react";
+import { ArrowUp, LoaderCircle, Mic, Square, X } from "lucide-react";
+import type { useVoice } from "./useVoice";
 import { Button } from "./ui/button";
 
 /** The pill at the top of the screen. Every request, action and question starts here. */
@@ -10,6 +11,8 @@ export function Assistant({
   busy,
   canSend,
   sendLabel,
+  voice,
+  onListen,
   onPrompt,
   onSubmit,
   children,
@@ -20,6 +23,8 @@ export function Assistant({
   busy: boolean;
   canSend: boolean;
   sendLabel: string;
+  voice: ReturnType<typeof useVoice>;
+  onListen: () => void;
   onPrompt: (text: string) => void;
   onSubmit: () => void;
   children?: ReactNode;
@@ -51,17 +56,43 @@ export function Assistant({
             }
           }}
         />
-        <Button
-          className="send"
-          size="icon"
-          type="submit"
-          disabled={!canSend || busy}
-          aria-label={sendLabel}
-        >
-          {busy ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
-        </Button>
+        {voice.available && !busy && (
+          <Button
+            className="voice-button"
+            size="icon"
+            type="button"
+            aria-label={voice.status ? "Cancel voice command" : "Start voice command"}
+            aria-pressed={Boolean(voice.status)}
+            onClick={voice.status ? voice.cancel : onListen}
+          >
+            {voice.status ? <Square fill="currentColor" /> : <Mic />}
+          </Button>
+        )}
+        {(!voice.available || canSend || busy) && (
+          <Button
+            className="send"
+            size="icon"
+            type="submit"
+            disabled={!canSend || busy}
+            aria-label={sendLabel}
+          >
+            {busy ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
+          </Button>
+        )}
       </form>
-      {children && <div className="assistant-replies">{children}</div>}
+      <div className="assistant-replies">
+        {voice.status && (
+          <Bubble>
+            <p role="status">{voice.status}</p>
+          </Bubble>
+        )}
+        {voice.error && (
+          <Bubble tone="error" onDismiss={voice.cancel}>
+            <p role="alert">{voice.error}</p>
+          </Bubble>
+        )}
+        {children}
+      </div>
     </div>
   );
 }

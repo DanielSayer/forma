@@ -145,12 +145,21 @@
 .assistant-pill textarea::placeholder {
   color: #6a7276;
 }
+.voice-button[data-slot="button"],
 .send[data-slot="button"] {
   width: 40px;
   height: 40px;
   border-radius: 50%;
   background: #23292c;
   color: white;
+}
+.voice-button[data-slot="button"] {
+  width: 48px;
+  height: 48px;
+  margin: -4px 0;
+}
+.voice-button[data-slot="button"][aria-pressed="true"] {
+  background: #ad3929;
 }
 .send[data-slot="button"]:disabled {
   opacity: 1;

@@ -58,8 +58,16 @@ async function asTablet(page: Page, reply: string) {
       removeApiKey() {
         tablet.apiKey = false;
       },
-      generate() {
+      generate({ payload }) {
         if (tablet.fail) throw Error(tablet.fail);
+        const body = JSON.parse(String(payload));
+        if (body.text.format.name === "forma_decision") {
+          const { request } = JSON.parse(body.input[0].content);
+          return {
+            raw: JSON.stringify({ decision: { tool: "create", instruction: request } }),
+            model: "fixture-model",
+          };
+        }
         return { raw, model: "fixture-model", input: 50, output: 40 };
       },
     };
@@ -114,7 +122,7 @@ test("the tablet signs in with ChatGPT and creates a working app without a compu
   await page.goto("/");
   await page.getByLabel("Prompt").fill("Count my stitches");
   await page.getByLabel("Build app").click();
-  await expect(page.getByText(/Sign in with ChatGPT to make this/)).toBeVisible();
+  await expect(page.getByText(/Sign in with ChatGPT to ask Forma/)).toBeVisible();
   expect(await generated(page)).toHaveLength(0);
 
   await page.getByRole("button", { name: "Continue with ChatGPT" }).click();
@@ -182,8 +190,8 @@ test("a personal API key is added and removed natively and never falls back to C
   await page.getByLabel("Prompt").fill("Count by twos instead");
   await page.getByLabel("Send request").click();
   await expect(page.getByText("OpenAI usage or rate limit reached")).toBeVisible();
-  expect((await generated(page))[1]).toMatchObject({ provider: "openai", model: "custom-model" });
-  expect(await generated(page)).toHaveLength(2);
+  expect((await generated(page))[2]).toMatchObject({ provider: "openai", model: "custom-model" });
+  expect(await generated(page)).toHaveLength(3);
   await expect(
     page.getByRole("region", { name: / window$/ }).getByText("Stitches: 0"),
   ).toBeVisible();
@@ -196,7 +204,7 @@ test("a personal API key is added and removed natively and never falls back to C
   await page.keyboard.press("Escape");
   await page.getByLabel("Prompt").fill("Count by twos instead");
   await page.getByLabel("Send request").click();
-  await expect(page.getByText(/Add an OpenAI API key to make this/)).toBeVisible();
+  await expect(page.getByText(/Add an OpenAI API key to ask Forma/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Add API key" })).toBeVisible();
 
   // Existing tools keep working locally without any provider.
@@ -207,5 +215,5 @@ test("a personal API key is added and removed natively and never falls back to C
   await expect(
     page.getByRole("region", { name: / window$/ }).getByText("Stitches: 1"),
   ).toBeVisible();
-  expect(await generated(page)).toHaveLength(2);
+  expect(await generated(page)).toHaveLength(3);
 });

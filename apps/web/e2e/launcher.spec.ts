@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appWindow, openFromApps } from "./os";
+import { generationDecisions } from "./decisions";
+
+test.beforeEach(generationDecisions);
 
 const counter = {
   name: "Stitches",

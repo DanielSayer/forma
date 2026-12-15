@@ -16,12 +16,14 @@ import {
   Settings2,
   Trophy,
 } from "lucide-react";
-import { parseGeneratedDefinition, type App } from "@forma/runtime";
+import type { App } from "@forma/runtime";
 import { Button } from "./ui/button";
 import { Inspector, type Result } from "./Inspector";
-import { loadLibrary, saveLibrary, createApp, editApp, type Library } from "./library";
+import { loadLibrary, saveLibrary, type Library } from "./library";
 import { parseCommand, type Command } from "./commands";
-import { requestsNewApp, respond } from "./requests";
+import { respond, respondToVoice } from "./requests";
+import { generateTool, runAgent, type Outcome, type Turn } from "./agent";
+import { useVoice } from "./useVoice";
 import type { Context } from "./context";
 import { applyCommand, showDue } from "./environment";
 import { pinnedWidgets, visibleEntries } from "./home-model";
@@ -73,7 +75,7 @@ export function Prototype() {
   const [result, setResult] = useState<Result & { id: string }>();
   const [busy, setBusy] = useState(false);
   // A request waiting for AI sign-in. It runs by itself once the provider is ready.
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<{ text: string; spoken: boolean }>();
   const [error, setError] = useState("");
   // What "everyone else" leaves out. Kept in memory only, so a reload forgets it.
   const [context, setContext] = useState<Context | null>(null);
@@ -176,48 +178,92 @@ export function Prototype() {
     return () => clearInterval(timer);
   }, [library.reminders.length]);
 
-  const command = prompt.trim() ? parseCommand(prompt.trim(), library) : null;
-  async function submit() {
-    if (!prompt.trim() || busy) return;
-    setPending(false);
-    if (command) {
-      if (dispatch(command)) {
-        setPrompt("");
-        if (command.type !== "schedule") setNotice("Done");
-      }
-      return;
-    }
+  const history = useRef<Turn[]>([]);
+  const [confirmation, setConfirmation] = useState<NonNullable<Outcome["edit"]>>();
+  useEffect(() => {
+    history.current = [];
+    setConfirmation(undefined);
+  }, [source.provider, source.ready]);
+  useEffect(() => {
+    setPending(undefined);
+    setConfirmation(undefined);
+  }, [library.active]);
+
+  const voice = useVoice(library.active, (text) => void submit(text, true));
+  function listen() {
+    setPending(undefined);
+    setConfirmation(undefined);
     setNotice("");
-    const reply = respond(prompt.trim(), { library, context });
-    if (reply) {
-      setLibrary(reply.library);
-      setContext(reply.context);
-      setError(reply.error ?? "");
-      if (reply.error) return;
-      setNotice(reply.message ?? "");
-      setPrompt("");
+    setError("");
+    void voice.start();
+  }
+
+  async function submit(text = prompt, spoken = false, edit?: Outcome["edit"]) {
+    const request = text.trim();
+    if (!request || busy) return;
+    if (!spoken) voice.cancel();
+    setPending(undefined);
+    setConfirmation(undefined);
+    setNotice("");
+    setError("");
+
+    if (!navigator.onLine) {
+      const command = !spoken && parseCommand(request, library);
+      if (command) {
+        if (dispatch(command)) {
+          setPrompt("");
+          if (command.type !== "schedule") setNotice("Done");
+        }
+        return;
+      }
+      const reply = spoken
+        ? respondToVoice(request, { library, context })
+        : respond(request, { library, context });
+      if (reply) {
+        setLibrary(reply.library);
+        setContext(reply.context);
+        setError(reply.error ?? "");
+        if (!reply.error) setNotice((spoken && reply.speech) || reply.message || "");
+        if (spoken && reply.speech) void voice.speak(reply.speech);
+        if (!spoken && !reply.error) setPrompt("");
+        return;
+      }
+      setContext(null);
+      setError("Connect to the internet to ask Forma.");
       return;
     }
+
     setContext(null);
     if (!source.ready) {
-      setPending(true);
-      setError("");
+      setPending({ text: request, spoken });
+      if (spoken) void voice.speak("Connect your AI provider on screen to continue.");
       return;
     }
-    const target = requestsNewApp(prompt) ? undefined : revision;
     setBusy(true);
-    setError("");
     try {
-      const data = await source.generate(prompt.trim(), target?.app.definition);
-      const definition = parseGeneratedDefinition(data.definition);
-      const next = target
-        ? editApp(library, target.id, definition)
-        : createApp(library, definition);
-      commit(next);
-      setResult({ ...data, id: next.active! });
-      setPrompt("");
+      let outcome: Outcome;
+      if (edit) {
+        const entry = library.entries.find((e) => e.id === edit.id && !e.deleted);
+        if (!entry) throw Error("That app is no longer available.");
+        outcome = await generateTool(source, library, edit.instruction, entry);
+      } else {
+        outcome = await runAgent(source, library, request, history.current, spoken);
+      }
+      if (outcome.library) commit(outcome.library);
+      if (outcome.home) setFrames([]);
+      if (outcome.generated) setResult({ ...outcome.generated, id: outcome.id! });
+      if (outcome.edit) setConfirmation(outcome.edit);
+      else {
+        history.current = [
+          ...history.current.slice(-5),
+          { request, reply: outcome.message, id: outcome.id, time: Date.now() },
+        ];
+        setNotice(outcome.message);
+      }
+      if (spoken) void voice.speak(outcome.message);
+      else setPrompt("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Generation failed. Try again.");
+      setError(e instanceof Error ? e.message : "I couldn't complete that request.");
     } finally {
       setBusy(false);
     }
@@ -230,6 +276,7 @@ export function Prototype() {
   }
   const goHome = useEffectEvent(() => {
     if (busy || problem) return;
+    voice.cancel();
     if (drawer) return setDrawer(false);
     setArranging(false);
     setNotice("");
@@ -242,12 +289,12 @@ export function Prototype() {
   }, []);
 
   const resume = useEffectEvent(() => {
-    if (pending && source.ready && !busy) void submit();
+    if (pending && source.ready && !busy) void submit(pending.text, pending.spoken);
   });
   useEffect(() => resume(), [pending, source.ready]);
 
   const placeholder = revision
-    ? `Ask or change ${revision.name}…`
+    ? `Ask Forma anything · ${revision.name} open`
     : empty
       ? "What would you like me to do?"
       : "Ask Forma or describe a new app…";
@@ -264,25 +311,44 @@ export function Prototype() {
         <Notifications library={library} now={now} dispatch={dispatch} />
         {!problem && (
           <Assistant
+            voice={voice}
+            onListen={listen}
             input={input}
             prompt={prompt}
             placeholder={placeholder}
             busy={busy}
             canSend={Boolean(prompt.trim())}
             sendLabel={empty ? "Build app" : "Send request"}
-            onPrompt={setPrompt}
+            onPrompt={(value) => {
+              setPending(undefined);
+              setPrompt(value);
+            }}
             onSubmit={() => void submit()}
           >
             {busy && (
               <Bubble>
                 <p role="status" className="thinking">
-                  {revision && !requestsNewApp(prompt) ? "Changing " + revision.name : "Making it"}…
+                  Thinking…
                 </p>
               </Bubble>
             )}
             {pending && !busy && (
-              <Bubble onDismiss={() => setPending(false)}>
+              <Bubble onDismiss={() => setPending(undefined)}>
                 <Setup source={source} />
+              </Bubble>
+            )}
+            {confirmation && (
+              <Bubble onDismiss={() => setConfirmation(undefined)}>
+                <p>
+                  Update {live.find((e) => e.id === confirmation.id)?.name}?{" "}
+                  {confirmation.instruction}
+                </p>
+                <Button
+                  size="sm"
+                  onClick={() => void submit(confirmation.instruction, true, confirmation)}
+                >
+                  Update app
+                </Button>
               </Bubble>
             )}
             {notice && (
@@ -302,7 +368,7 @@ export function Prototype() {
                 )}
               </Bubble>
             )}
-            {empty && !busy && !pending && !notice && !error && (
+            {empty && !busy && !pending && !notice && !error && !voice.status && !voice.error && (
               <div className="ideas">
                 {suggestions.map(({ icon: Icon, title, text }) => (
                   <button
@@ -472,8 +538,8 @@ function Setup({ source }: { source: ReturnType<typeof useProvider> }) {
         {source.waiting && chatgpt
           ? "Finish signing in to ChatGPT. Your request will run when you're back."
           : chatgpt
-            ? "Sign in with ChatGPT to make this. Your request will run as soon as you're connected."
-            : "Add an OpenAI API key to make this. Your request will run once it's saved."}
+            ? "Sign in with ChatGPT to ask Forma. Your request will run as soon as you're connected."
+            : "Add an OpenAI API key to ask Forma. Your request will run once it's saved."}
       </p>
       {source.problem && <p role="alert">{source.problem}</p>}
       <Button disabled={source.waiting} onClick={() => void source.setup()}>

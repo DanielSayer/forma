@@ -8,6 +8,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import app.forma.launcher.ai.FormaAIPlugin;
+import app.forma.launcher.voice.FormaVoicePlugin;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -15,6 +16,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(FormaAIPlugin.class);
+        registerPlugin(FormaVoicePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // As the Home app, finishing on Back would only make Android relaunch Forma.

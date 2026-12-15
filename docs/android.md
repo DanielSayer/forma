@@ -22,6 +22,14 @@ Install the APK and launch Forma from the app drawer as usual. To make it the Ho
 
 Forma hides Android's status and navigation bars and draws its own status bar with connection, battery, time and Settings. Swipe in from an edge to show Android's bars briefly. Forma hides them again when it regains focus. It still pads its layout for display cutouts and any bars that remain. Capacitor pads the WebView itself before Chromium 140 and passes real insets to the page from 140 onwards.
 
+## Use voice with saved apps
+
+Tap the microphone at the top of Home or an open app. Allow microphone access the first time. Wait for **Listening…**, say one request in English and pause. Tap the square to cancel. Touch controls remain available. Tap the microphone again for a follow-up.
+
+Voice and text use the same connected agent. Ask about a tool even when it is closed or another window is focused. You can log events, ask questions, create a separate app or pin one to Home. A spoken request to change an existing definition shows an **Update app** button for confirmation. A misheard action can still change a live value.
+
+Android recognition prefers the on-device recogniser. If unavailable, Forma asks the system recogniser to prefer offline processing. That service may use the network. For disconnected use, install English recognition data and an offline text-to-speech voice for your device language. If speech output fails, check the on-screen result before repeating an action.
+
 ## Create and edit on the tablet
 
 Ask for something new on the tablet. If no account is connected, the assistant offers **Continue with ChatGPT** and runs the request once sign-in completes. To choose a provider or model, open **Settings** from the gear in the status bar. Set up access on the tablet even if you already connected Forma in a desktop browser. The computer can be switched off after installation.
@@ -31,13 +39,16 @@ Ask for something new on the tablet. If no account is connected, the assistant o
 
 The OpenAI API defaults to `gpt-6-luna`. To change it, edit **API model ID** and tap **Save model**. Choose a model that supports structured outputs. The override stays on this tablet across restarts. **Reset to gpt-6-luna** restores the default. ChatGPT plan model selection is separate.
 
-Creation and editing need internet access. Forma sends the request and, for edits, the current app definition to OpenAI. Definitions can contain personal information. The runtime keeps live values separately. Saved tools, widgets, local commands and questions continue to work offline.
+The agent sends transcripts or typed requests, recent turns, local time, app names, identifiers, focus, widget and schedule metadata to OpenAI. It can inspect selected apps' displayed text, input values and controls. Editing also sends the selected definition. These may contain personal information. Saved tools and limited local shortcuts work offline.
 
 ## Verify the installation
 
 1. Stop Vite and remove any old port forwarding. Open the launcher and check an existing widget.
 2. Connect an account on the tablet. Ask for a counter, tap its button and pin it to Home. Ask for an edit and check that the count survives.
 3. Disconnect the account. Check that new generation requires setup and that the pinned counter still works.
+4. While connected, close an unpinned tracker, focus another app and ask for the tracker's current count. Check the answer and that focus stays put. Ask for a new tool and verify the original app keeps its data and revision.
+5. Pin a four-player scoreboard and a shopping checklist. Disconnect the network. Tap Sarah's +1 once, then say “Give Sarah five points”, “Give everyone else two” and “Who's winning?” in separate turns. Check for 6, 2, 2 and 2, a spoken lead of four and the same definition revision.
+6. Say “Check off milk” on Home, open the shopping list and ask “What's left?” Confirm the remaining items match the widget. Restart Android while offline and check the scores and checkmarks again.
 
 ## Not yet covered
 

@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appWindow, openFromApps, openSettings } from "./os";
+import { generationDecisions } from "./decisions";
+
+test.beforeEach(generationDecisions);
 
 const counter = (name: string, label: string) => ({
   name,
@@ -85,6 +88,7 @@ test("a tablet keeps the pinned value, action, launcher and assistant in reach",
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
 
+  await page.context().setOffline(true);
   await page.getByLabel("Prompt").fill("Add three stitches");
   await page.getByRole("button", { name: "Send request" }).tap();
   await expect(widget.getByText("5", { exact: true })).toBeInViewport({ ratio: 1 });

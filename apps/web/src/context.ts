@@ -12,17 +12,19 @@ export type Context = {
   definition: string;
   active: string | null;
   key: string;
+  unit?: string;
   /** The comparable values the target belonged to when it was named. */
   group: string[];
 };
 
-export function remember(library: Library, entry: Entry, key: string): Context {
+export function remember(library: Library, entry: Entry, key: string, unit?: string): Context {
   return {
     entry: entry.id,
     version: entry.version,
     definition: JSON.stringify(entry.app.definition),
     active: library.active,
     key,
+    unit,
     group: players(entry.app).map((v) => v.key),
   };
 }

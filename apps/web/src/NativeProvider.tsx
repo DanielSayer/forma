@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "./ui/button";
 import { apiModel } from "../server/apiModel";
-import { failure, formaAI, generateOnDevice, type DeviceStatus } from "./nativeAI";
+import { decideOnDevice, failure, formaAI, generateOnDevice, type DeviceStatus } from "./nativeAI";
 import { PlanAccount, ProviderSettings, pickModel, type Source } from "./ProviderSettings";
 
 const choice = "forma.device-provider";
@@ -117,14 +117,17 @@ export function useNativeProvider() {
   const removeKey = () => act(() => formaAI.removeApiKey(), "Could not remove the key. Try again.");
 
   const ready = provider === "openai" ? Boolean(status?.apiKey) : Boolean(plan.account && model);
+  const selected = provider === "openai" ? apiId : model;
   async function generate(prompt: string, definition?: unknown) {
     try {
-      return await generateOnDevice(formaAI, {
-        provider,
-        model: provider === "openai" ? apiId : model,
-        prompt,
-        definition,
-      });
+      return await generateOnDevice(formaAI, { provider, model: selected, prompt, definition });
+    } finally {
+      refresh();
+    }
+  }
+  async function decide(input: unknown) {
+    try {
+      return await decideOnDevice(formaAI, { provider, model: selected, input });
     } finally {
       refresh();
     }
@@ -143,7 +146,8 @@ export function useNativeProvider() {
         }}
       >
         <p>
-          Prompts and app definitions go straight from this tablet to OpenAI.{" "}
+          Your requests, recent conversation turns, app names, selected app controls and values, and
+          app definitions go straight from this tablet to OpenAI.{" "}
           {provider === "openai"
             ? "Usage is billed to your API key's OpenAI account, separately from ChatGPT." + shared
             : "Requests use your ChatGPT plan's limits." + shared}
@@ -208,6 +212,7 @@ export function useNativeProvider() {
     ready,
     provider,
     generate,
+    decide,
     setup: provider === "openai" ? enterKey : connect,
     waiting: working || Boolean(provider === "chatgpt" && plan.pending),
     problem: error || (provider === "chatgpt" ? plan.error : undefined),

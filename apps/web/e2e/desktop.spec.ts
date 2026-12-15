@@ -1,5 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { appWindow } from "./os";
+import { generationDecisions } from "./decisions";
+
+test.beforeEach(generationDecisions);
 
 const counter = (name: string, label: string) => ({
   name,

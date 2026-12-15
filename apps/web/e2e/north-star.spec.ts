@@ -1,5 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { appWindow, developerMode } from "./os";
+import { generationDecisions, askOffline } from "./decisions";
+
+test.beforeEach(generationDecisions);
 
 test.beforeEach(({ page }) => developerMode(page));
 
@@ -63,41 +66,41 @@ test("four-player game night by touch and conversation through the end of the ga
   const app = appWindow(page, "Game night");
   await page.goto("/");
   await ask(page, "Keep score for Daniel, Sarah, Josh and Emily. First to 100 wins.");
-  await ask(page, "Pin this to Home");
+  await askOffline(page, "Pin this to Home");
   await app.getByRole("button", { name: "Sarah +1" }).click();
-  await ask(page, "Give Sarah five points");
+  await askOffline(page, "Give Sarah five points");
   await expectScores(page, [0, 6, 0, 0]);
-  await ask(page, "Give everyone else two");
+  await askOffline(page, "Give everyone else two");
   const reply = page.locator(".notice[role=status]");
   await expect(reply).toHaveText("Daniel, Josh and Emily: +2 each");
   await expectScores(page, [2, 6, 2, 2]);
 
   const before = await saved(page);
-  await ask(page, "Who's winning?");
+  await askOffline(page, "Who's winning?");
   await expect(reply).toHaveText("Sarah leads by 4 with 6.");
   expect(await saved(page)).toBe(before);
 
   await app.getByLabel("Inspector").click();
   await expect(page.getByRole("heading", { name: "Definition, revision 1" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await ask(page, "Go home");
+  await askOffline(page, "Go home");
   const widget = page.getByRole("listitem", { name: "Game night widget" });
   await expect(widget.getByText("Sarah: 6")).toBeVisible();
   await expect(widget.getByText("Emily: 2")).toBeVisible();
   // Leaving the app forgets who "everyone else" excluded.
-  await ask(page, "Open Game night");
-  await ask(page, "Give everyone else two");
+  await askOffline(page, "Open Game night");
+  await askOffline(page, "Give everyone else two");
   await expect(reply).toContainText(/name/i);
   await expectScores(page, [2, 6, 2, 2]);
 
   await ask(page, "Actually, win by ten");
   await expect(app.getByRole("button", { name: "Undo edit" })).toBeVisible();
   await expectScores(page, [2, 6, 2, 2]);
-  await ask(page, "Give Daniel 93 points");
-  await ask(page, "Give Sarah 94 points");
+  await askOffline(page, "Give Daniel 93 points");
+  await askOffline(page, "Give Sarah 94 points");
   await expectScores(page, [95, 100, 2, 2]);
   await expect(app.getByRole("button", { name: "Sarah +1" })).toBeVisible();
-  await ask(page, "Give Sarah five points");
+  await askOffline(page, "Give Sarah five points");
   await expect(app.getByRole("heading", { name: "Sarah wins" })).toBeVisible();
   await expect(page.getByRole("button", { name: /\+1/ })).toHaveCount(0);
   await expectScores(page, [95, 105, 2, 2]);
@@ -105,14 +108,14 @@ test("four-player game night by touch and conversation through the end of the ga
   await page.reload();
   await expect(app.getByRole("heading", { name: "Sarah wins" })).toBeVisible();
   const final = await saved(page);
-  await ask(page, "What's the score?");
+  await askOffline(page, "What's the score?");
   await expect(reply).toHaveText("Daniel 95, Sarah 105, Josh 2, Emily 2");
-  await ask(page, "Who's winning?");
+  await askOffline(page, "Who's winning?");
   await expect(reply).toHaveText("Sarah leads by 10 with 105.");
-  await ask(page, "Give Sarah one point");
+  await askOffline(page, "Give Sarah one point");
   await expect(reply).toContainText(/no button/);
   expect(await saved(page)).toBe(final);
-  await ask(page, "Go home");
+  await askOffline(page, "Go home");
   await expect(widget.getByText("Sarah: 105")).toBeVisible();
   expect(requests).toEqual([
     "Keep score for Daniel, Sarah, Josh and Emily. First to 100 wins.",
@@ -148,8 +151,8 @@ test("a pantry restocks the rest by conversation and stays readable after shoppi
   await page.goto("/");
   await ask(page, "Track milk, eggs and rolls in the pantry");
   const reply = page.locator(".notice[role=status]");
-  await ask(page, "Add 2 to milk");
-  await ask(page, "Add one to everything else");
+  await askOffline(page, "Add 2 to milk");
+  await askOffline(page, "Add one to everything else");
   await expect(reply).toHaveText("Eggs and Rolls: +1 each");
   for (const text of ["Milk: 3", "Eggs: 7", "Rolls: 5"])
     await expect(page.getByText(text, { exact: true })).toBeVisible();
@@ -158,11 +161,11 @@ test("a pantry restocks the rest by conversation and stays readable after shoppi
   await expect(page.getByRole("button", { name: "Eggs +1" })).toHaveCount(0);
   await page.reload();
   const before = await saved(page);
-  await ask(page, "How many eggs?");
+  await askOffline(page, "How many eggs?");
   await expect(reply).toHaveText("Eggs: 7");
-  await ask(page, "How many budgets?");
+  await askOffline(page, "How many budgets?");
   await expect(reply).not.toContainText("30");
-  await ask(page, "Take one from eggs");
+  await askOffline(page, "Take one from eggs");
   await expect(reply).toContainText(/no button/);
   expect(await saved(page)).toBe(before);
   expect(requests).toBe(1);
@@ -180,20 +183,20 @@ test("failed group requests never reach the provider or change the app", async (
   const reply = page.locator(".notice[role=status]");
   const before = await saved(page);
 
-  await ask(page, "Give everyone else three lives");
+  await askOffline(page, "Give everyone else three lives");
   await expect(reply).toContainText(/name who to leave out|lives/i);
-  await ask(page, "Give Sarah one point");
+  await askOffline(page, "Give Sarah one point");
   for (const [text, message] of [
     ["Give everyone else three lives", /lives/],
     ["Give everyone else some lives", /how much/],
     ["Give everyone three lives", /one value/],
     ["Give everyone else two points in Darts", /couldn't find an app called "darts"/],
   ] as const) {
-    await ask(page, text);
+    await askOffline(page, text);
     await expect(reply).toContainText(message);
   }
   await expectScores(page, [0, 1, 0, 0]);
-  await ask(page, "Give everyone else two");
+  await askOffline(page, "Give everyone else two");
   await expect(reply).toContainText(/name/i);
   await expectScores(page, [0, 1, 0, 0]);
 

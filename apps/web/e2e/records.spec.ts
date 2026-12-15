@@ -1,4 +1,7 @@
 ﻿import { test, expect } from "@playwright/test";
+import { generationDecisions } from "./decisions";
+
+test.beforeEach(generationDecisions);
 
 test.use({ viewport: { width: 360, height: 760 }, hasTouch: true });
 

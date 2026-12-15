@@ -1,4 +1,7 @@
 import { test, expect } from "@playwright/test";
+import { generationDecisions } from "./decisions";
+
+test.beforeEach(generationDecisions);
 
 test("a generated scoreboard shows live points and ends at the winning score across reloads", async ({
   page,

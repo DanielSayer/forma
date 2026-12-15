@@ -2,13 +2,21 @@
 
 ## Everyday use
 
-Describe a new tool with nothing focused. With a window focused, use the same input for actions, questions and edits. Tap the wallpaper, choose **New app** in Apps or say "Create a new app for tasks" to start a separate tool. The existing model receives the prompt and, for edits, only the current definition. Browser generation requires the development server. The [Android launcher](android.md) contacts OpenAI directly. The [Phase 1 measurements](phase-1.md) describe its limitations.
+Ask for a new tool, a change or a reading from anywhere. The connected agent can use any saved app, including closed and unpinned ones. Focus helps resolve references such as "this". Browser generation requires the development server. The [Android launcher](android.md) contacts OpenAI directly. The [Phase 1 measurements](phase-1.md) describe its limitations.
 
 Choose **Pin to Home** in an app window or under **Manage** in Apps, then choose **Edit Home** to arrange widgets. Each app has at most one widget. The widget presents the same controls in a limited, scrollable space. Sizes affect the available height and, on wider screens, the number of columns occupied. Reordering changes reading order across screen sizes.
 
 In Apps, open **Manage** to rename, duplicate, delete or inspect versions. A duplicate starts with a copy of current data and its own history. Restore a definition to change behaviour while keeping compatible values, records and added columns. Five earlier definitions are retained. **Undo edit** returns to the last definition once. Deleted apps retain their data until browser storage is cleared. Restoring one leaves its widget and weekly schedule off.
 
-## Local conversation
+## Connected conversation
+
+Each request starts with the household catalogue, local time and up to six turns from the last five minutes. History lives in memory and clears on reload or provider change. A question or live action can inspect up to four apps. An inspection describes rendered controls and values, including form fields. It excludes hidden state and app definitions. A question cannot switch to a write after inspection.
+
+An action uses up to 20 steps and 100 presses. Forma checks each control again as it goes, then asks for a short reply based on the resulting screen. Only then does it save the change once. A failed step or invalid confirmation discards the proposed changes. Creation and editing use the separate definition generator. Spoken edits require a tap before generation. Use the screen for resets, deletion and undo.
+
+An answer typically takes two model calls, an action three and a new app two. The agent can read history that an app displays. There is no separate event log.
+
+## Offline shortcuts
 
 Try these with a tool named Points.
 
@@ -18,7 +26,7 @@ Try these with a tool named Points.
 - "Undo the last edit" while Points is open
 - "Show Points every Friday at 5pm" or "Cancel the schedule for Points"
 
-These are local English commands. Use a name or refer to the open app with "this". A duplicate name requires choosing an app in Apps or renaming one. Use **Manage** for deletion. Say "widget" when moving or resizing from inside an app. A short reply like "5pm" does not carry over a prior request. Repeat the full command with the time.
+These are local typed English commands. Use a name or refer to the open app with "this". A duplicate name requires choosing an app in Apps or renaming one. Use **Manage** for deletion. Say "widget" when moving or resizing from inside an app. A short reply like "5pm" does not carry over a prior request. Repeat the full command with the time.
 
 ### Using a saved tool
 
@@ -28,7 +36,7 @@ These are local English commands. Use a name or refer to the open app with "this
 
 These requests work locally. Open an app to limit the search to it. From Home, Forma searches saved apps, including unpinned ones. If multiple tools match, open one and repeat the request. For numbers you can also name the app, as in "Give Sarah five points in Game night". An action uses the same runtime controls as touch and keeps the revision. A question reads the current values without saving. **Undo edit** only reverses definition changes.
 
-Number changes need visible buttons that perform one fixed whole-number increment or decrement. A request can change values by up to 1,000 each in at most 100 presses in total. If the controls disappear partway through, nothing is saved. Comparisons assume higher values lead. They cannot infer arbitrary game rules. Checklist commands use visible text items in repeated rows. These are limited English phrases. Unrecognised wording can still reach the selected provider as a creation or edit request.
+Number changes need visible buttons that perform one fixed whole-number increment or decrement. A request can change values by up to 1,000 each in at most 100 presses in total. If the controls disappear partway through, nothing is saved. Comparisons assume higher values lead. They cannot infer arbitrary game rules. Checklist commands use visible text items in repeated rows. These are limited English phrases. Unsupported offline requests are never queued for generation.
 
 #### Everyone else
 

@@ -6,6 +6,7 @@ import { badAmount, MAX_PRESSES, plan, replay } from "./livePresses";
 import {
   GENERIC_UNITS,
   choice,
+  counted,
   describe,
   inScope,
   qualify,
@@ -15,8 +16,16 @@ import {
   type Candidate,
 } from "./liveValues";
 
-/** A reply, any changed library to save, and the context to keep for the next request. */
-export type ActionResult = { message: string; library?: Library; context?: Context };
+/**
+ * A reply, any changed library to save, and the context to keep for the next request. `speech`
+ * is a natural sentence to say aloud, set only when the request succeeded.
+ */
+export type ActionResult = {
+  message: string;
+  library?: Library;
+  context?: Context;
+  speech?: string;
+};
 
 type Request = {
   amount: number | null;
@@ -79,7 +88,7 @@ function group(
     return {
       message: `I can't tell how ${request.unit} relate to everyone else. Say a plain amount, as in "Give everyone else two".`,
     };
-  return changeOthers(request.amount, entries, context, library);
+  return changeOthers(request.amount, entries, context, library, request.unit);
 }
 
 function act(found: Candidate[], request: Request, library: Library): ActionResult {
@@ -119,8 +128,24 @@ function act(found: Candidate[], request: Request, library: Library): ActionResu
   return {
     message: `${name}: ${entry.app.state[value.key]} → ${app.state[value.key]}`,
     library: changed,
-    context: remember(changed, next, value.key),
+    context: remember(changed, next, value.key, request.unit),
+    speech: spoken(request, value.label, app.state[value.key], entry, library),
   };
+}
+
+/** "Sarah now has 6 points.", or "That's 9 glasses." when the unit named the value. */
+function spoken(
+  { implicit, target, unit }: Request,
+  label: string,
+  now: unknown,
+  entry: Entry,
+  library: Library,
+): string {
+  const where = entry.id === library.active ? "" : ` in ${entry.name}`;
+  if (implicit) return `That's ${counted(now, target)}${where}.`;
+  if (!unit) return `${label} now has ${now}${where}.`;
+  if (GENERIC_UNITS.has(unit)) return `${label} now has ${counted(now, unit)}.`;
+  return `${label} is now ${now}${where}.`;
 }
 
 // ---- Language ----

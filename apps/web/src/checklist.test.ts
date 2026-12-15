@@ -21,7 +21,10 @@ test("Home asks which checklist when two lists could answer", () => {
   expect(resolveRequest("What's left?", home)).toEqual({
     message: expect.stringMatching(/which/i),
   });
-  expect(resolveRequest("What's left?", second)).toEqual({ message: "Milk" });
+  expect(resolveRequest("What's left?", second)).toEqual({
+    message: "Milk",
+    speech: "Still left: Milk.",
+  });
   expect(resolveRequest("Check off hat", second)).toEqual({
     message: expect.stringMatching(/couldn't find/i),
   });

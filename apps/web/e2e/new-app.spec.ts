@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { askOffline } from "./decisions";
 
 test("asking for a new app keeps the open tool separate and private", async ({ page }) => {
   const definitions = [
@@ -10,6 +11,11 @@ test("asking for a new app keeps the open tool separate and private", async ({ p
     { name: "Tasks", state: {}, view: [["text", "No tasks"]] },
   ];
   const requests: object[] = [];
+  await page.route("**/api/decide", (route) =>
+    route.fulfill({
+      json: { tool: "create", instruction: route.request().postDataJSON().input.request },
+    }),
+  );
   await page.route("**/api/generate", (route) => {
     requests.push(route.request().postDataJSON());
     return route.fulfill({ json: { definition: definitions.shift(), ms: 1 } });
@@ -24,7 +30,6 @@ test("asking for a new app keeps the open tool separate and private", async ({ p
   await expect(page.getByText("No tasks")).toBeVisible();
   expect(requests[1]).not.toHaveProperty("definition");
   await page.reload();
-  await prompt.fill("Open Journal");
-  await prompt.press("Enter");
+  await askOffline(page, "Open Journal");
   await expect(page.getByLabel("Notes")).toHaveValue("Keep this draft");
 });

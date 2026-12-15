@@ -1,7 +1,7 @@
 import { Button } from "./ui/button";
 import { useEffect, useState } from "react";
 import { apiUrl, onDevice, unreachable } from "./device";
-import { generateOnServer } from "./generation";
+import { decideOnServer, generateOnServer } from "./generation";
 import { useNativeProvider } from "./NativeProvider";
 import {
   PlanAccount,
@@ -107,6 +107,14 @@ function useServerProvider() {
       throw e;
     }
   }
+  async function decide(input: unknown) {
+    try {
+      return await decideOnServer({ input, ...request });
+    } catch (e) {
+      if (provider === "chatgpt") retry();
+      throw e;
+    }
+  }
   function settings(busy: boolean) {
     return (
       <ProviderSettings
@@ -118,7 +126,7 @@ function useServerProvider() {
         }}
       >
         <p>
-          {"Prompts and app definitions go to OpenAI. " +
+          {"Your requests, recent conversation turns, app names, selected app controls and values, and app definitions go to OpenAI. " +
             (provider === "openai"
               ? "API usage is billed separately."
               : "Requests use your ChatGPT plan.")}
@@ -150,6 +158,7 @@ function useServerProvider() {
     ready,
     provider,
     generate,
+    decide,
     setup: connect,
     waiting: Boolean(status.pending),
     problem: status.error,

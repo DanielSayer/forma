@@ -23,9 +23,9 @@ This should be useful without connected appliances. The examples here are accept
 | Who is winning? | Answer from current values, including ties | Read only, no invented data |
 | Add a win-by-ten rule | Change the definition | Preserve compatible data and allow undo |
 
-Use the same capabilities from Home, inside an app and eventually via speech. Resolve the target from context. If two apps or players plausibly match, ask a short question before changing anything. If an action is unsupported, explain the limit. A failed action must never silently turn into an app edit.
+Use the same capabilities from Home, inside an app and via speech. A household tool remains available even when closed and unpinned. Resolve the target from context. If two apps or players plausibly match, ask a short question before changing anything. If an action is unsupported, explain the limit. A failed action must never silently turn into an app edit.
 
-Common actions and queries should work locally without inference. Let generated tools expose a small set of named actions and readable values using the existing runtime. Keep model output compact, validated and bounded. Give a remote provider only the context required. Preserve a useful offline experience without a mandatory Forma backend, Home Assistant or any particular AI provider.
+Use the connected agent to understand conversation across the household. The focused window is a hint. Let generated tools expose readable values and safe controls through the existing runtime. Keep model output compact, validated and bounded. Give a remote provider only the context required. Keep touch and persistence local. Conversational intelligence can require a connection.
 
 ## Design for a shared screen
 

@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { developerMode, openSettings } from "./os";
+import { generationDecisions } from "./decisions";
+
+test.beforeEach(generationDecisions);
 
 test("local generation rejects cross-origin requests before inference", async ({ request }) => {
   const response = await request.post("/api/generate", {
@@ -47,7 +50,7 @@ test("ChatGPT requires a connected session and never falls back to API billing",
   let generations = 0;
   await page.route("**/api/generate", (r) => (generations++, r.abort()));
   await page.getByLabel("Build app").click();
-  await expect(page.getByText(/Sign in with ChatGPT to make this/)).toBeVisible();
+  await expect(page.getByText(/Sign in with ChatGPT to ask Forma/)).toBeVisible();
   expect(generations).toBe(0);
   await page.unroute("**/api/generate");
   await openSettings(page);

@@ -1,4 +1,7 @@
 ﻿import { test, expect } from "@playwright/test";
+import { generationDecisions } from "./decisions";
+
+test.beforeEach(generationDecisions);
 
 test("undo restores behaviour after reload without rolling back user entries", async ({ page }) => {
   const original = {

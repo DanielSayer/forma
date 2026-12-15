@@ -3,6 +3,7 @@ import type { Entry, Library } from "./library";
 import {
   appsNamed,
   choice,
+  counted,
   describe,
   inScope,
   players,
@@ -12,8 +13,8 @@ import {
   type Candidate,
 } from "./liveValues";
 
-/** `about` is the id of the app an answer read. */
-export type Answer = { message: string; answered?: true; about?: string };
+/** `about` is the id of the app an answer read. `speech` says an answer aloud naturally. */
+export type Answer = { message: string; answered?: true; about?: string; speech?: string };
 type Query = { kind: "lead" | "score" } | { kind: "count"; target: string };
 
 const IN_APP = String.raw`(?: (?:in|on) (?:the )?(.+?)(?: app)?)?$`;
@@ -23,9 +24,9 @@ const LEAD = new RegExp(
 const SCORE = new RegExp(
   String.raw`^(?:what(?:'s|s| is| are)|tell me|show me) the scores?` + IN_APP,
 );
-// "how many glasses", "how many glasses have i had today"
+// "how many glasses", "how many glasses of water have I had today"
 const COUNT = new RegExp(
-  String.raw`^how many ([a-z]+)(?: (?:have|has|had|did|do|does|are|is|were)\b.*?)?(?: today| so far| now)?` +
+  String.raw`^how many ([a-z]+(?: of [a-z]+(?: [a-z]+)*?)?)(?: (?:have|has|had|did|do|does|are|is|were)\b.*?)?(?: today| so far| now)?` +
     IN_APP,
 );
 // Apps keep only the current number, so a question about another time has no honest answer.
@@ -68,11 +69,17 @@ function parse(input: string): [Query | null, string | undefined] {
 
 function count(target: string, entries: Entry[], library: Library): Answer {
   const query = words(target);
+  const [unit, ...rest] = target.split(" of ");
+  const subject = rest.join(" of ");
   // Answer with the name that matched, since a counter's button may say "Drink".
   const found: Candidate[] = entries.flatMap((entry) =>
     values(entry).flatMap((value) => {
-      const name = value.names.find((n) => same(words(n), query));
-      if (!value.readable || !name) return [];
+      if (!value.readable) return [];
+      let name = value.names.find((n) => same(words(n), query));
+      if (!name && subject && same(words(entry.name.replace(/ tracker$/i, "")), words(subject))) {
+        name = value.names.find((n) => same(words(n), words(unit)));
+      }
+      if (!name) return [];
       return [
         {
           entry,
@@ -88,10 +95,14 @@ function count(target: string, entries: Entry[], library: Library): Answer {
   const names = found.map((c) => describe(c, library));
   if (found.length > 1) return { message: `Which one: ${choice(names)}?` };
   const { entry, value } = found[0]!;
+  const where = entry.id === library.active ? "" : ` in ${entry.name}`;
   return {
     message: `${names[0]}: ${entry.app.state[value.key]}`,
     answered: true,
     about: entry.id,
+    speech: subject
+      ? `${counted(entry.app.state[value.key], unit)} of ${subject}.`
+      : `${counted(entry.app.state[value.key], value.label.toLowerCase())}${where}.`,
   };
 }
 
@@ -114,8 +125,14 @@ function compare(kind: "lead" | "score", entries: Entry[], library: Library): An
   }));
   const open = entry.id === library.active;
   if (kind === "score") {
-    const list = scores.map((s) => `${s.name} ${s.score}`).join(", ");
-    return { message: open ? list : `${entry.name}: ${list}`, answered: true, about: entry.id };
+    const each = scores.map((s) => `${s.name} ${s.score}`);
+    const list = each.join(", ");
+    return {
+      message: open ? list : `${entry.name}: ${list}`,
+      answered: true,
+      about: entry.id,
+      speech: `${open ? "" : `In ${entry.name}, `}${choice(each, "and")}.`,
+    };
   }
   const prefix = open ? "" : `In ${entry.name}, `;
 
@@ -123,16 +140,14 @@ function compare(kind: "lead" | "score", entries: Entry[], library: Library): An
   const leaders = scores.filter((s) => s.score === top).map((s) => s.name);
   if (leaders.length > 1) {
     const all = leaders.length === scores.length;
-    return {
-      message: `${prefix}${choice(leaders, "and")} are tied${all ? "" : " for the lead"} with ${top}.`,
-      answered: true,
-      about: entry.id,
-    };
+    const message = `${prefix}${choice(leaders, "and")} are tied${all ? "" : " for the lead"} with ${top}.`;
+    return { message, answered: true, about: entry.id, speech: message };
   }
   const next = Math.max(...scores.filter((s) => s.score !== top).map((s) => s.score));
   return {
     message: `${prefix}${leaders[0]} leads by ${top - next} with ${top}.`,
     answered: true,
     about: entry.id,
+    speech: `${leaders[0]} leads by ${top - next}.`,
   };
 }

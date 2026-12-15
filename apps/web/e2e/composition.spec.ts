@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { appWindow, developerMode } from "./os";
+import { generationDecisions } from "./decisions";
+
+test.beforeEach(generationDecisions);
 
 test("changing behaviour preserves live data across reloads and rejected edits", async ({
   page,

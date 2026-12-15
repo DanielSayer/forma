@@ -1,5 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { appWindow, widget } from "./os";
+import { generationDecisions, askOffline } from "./decisions";
+
+test.beforeEach(generationDecisions);
 const counter = (name: string, step = 1) => ({
   name,
   state: { n: 0 },
@@ -39,12 +42,12 @@ test("library copies, renames, restores and rolls back without losing current va
   await page.getByText("Deleted apps", { exact: true }).click();
   await page.getByText("Restore", { exact: true }).click();
   await page.reload();
-  await ask(page, "Open Match");
+  await askOffline(page, "Open Match");
   const match = appWindow(page, "Match");
   await expect(match.getByRole("heading", { name: "Match" })).toBeVisible();
   await match.getByText("Add 1").click();
   await expect(match.getByText("7", { exact: true })).toBeVisible();
-  await ask(page, "Open Points copy");
+  await askOffline(page, "Open Points copy");
   const copy = appWindow(page, "Points copy");
   await copy.getByText("Add 5").click();
   await expect(copy.getByText("11", { exact: true })).toBeVisible();
@@ -57,16 +60,16 @@ test("weekly opening survives reload and fires once in the matching minute", asy
   await page.goto("/");
   await ask(page, "Create a counter");
   await expect(page.getByText("Add 1")).toBeVisible();
-  await ask(page, "Show Points every Friday at 5pm");
+  await askOffline(page, "Show Points every Friday at 5pm");
   await expect(page.getByText(/Weekly schedule saved/)).toBeVisible();
   const points = appWindow(page, "Points");
-  await ask(page, "Go home");
+  await askOffline(page, "Go home");
   await page.reload();
   await expect(page.getByRole("button", { name: "Reminders, 1" })).toBeVisible();
   await expect(points).toHaveCount(0);
   await page.clock.fastForward(22000);
   await expect(points.getByText("Add 1")).toBeVisible();
-  await ask(page, "Go home");
+  await askOffline(page, "Go home");
   await page.reload();
   await expect(points).toHaveCount(0);
   await page.clock.fastForward(5000);
@@ -111,7 +114,7 @@ test("failed creation and ambiguous opening leave both apps intact", async ({ pa
   await ask(page, "Build a third app");
   await expect(page.getByRole("alert")).toContainText("Unavailable");
   await page.reload();
-  await ask(page, "Open Score");
+  await askOffline(page, "Open Score");
   await expect(page.getByRole("alert")).toBeVisible();
   await page.getByRole("button", { name: "Apps", exact: true }).click();
   await expect(page.getByLabel("Open Score")).toHaveCount(2);

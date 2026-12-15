@@ -2,6 +2,7 @@ import { render, run, type Control } from "@forma/runtime";
 import { checkmarks } from "./checkmarks";
 import type { Library } from "./library";
 import type { ActionResult } from "./liveActions";
+import { choice } from "./liveValues";
 
 function visibleLabels(controls: Control[]): string[] {
   return controls.flatMap((c) =>
@@ -30,12 +31,18 @@ export function resolveChecklist(input: string, library: Library): ActionResult 
     if (!lists.length) return { message: "I couldn't find a visible text checklist." };
     if (lists.length > 1) return { message: "Which checklist? Open one and ask again." };
     const left = lists[0]!.filter((row) => !row.control.checked);
-    if (!left.length) return { message: "Everything visible is checked." };
-    const names = left
-      .slice(0, 5)
-      .map((row) => row.label)
-      .join(", ");
-    return { message: left.length > 5 ? names + " and " + (left.length - 5) + " more." : names };
+    if (!left.length) {
+      const message = "Everything visible is checked.";
+      return { message, speech: message };
+    }
+    const shown = left.slice(0, 5).map((row) => row.label);
+    const more = left.length - shown.length;
+    const names = shown.join(", ");
+    const spoken = more ? [...shown, `${more} more`] : shown;
+    return {
+      message: more ? names + " and " + more + " more." : names,
+      speech: `Still left: ${choice(spoken, "and")}.`,
+    };
   }
   const matches = lists.flat().filter((row) => row.label.trim().toLowerCase() === change![2]);
   if (!matches.length) return { message: "I couldn't find that checklist item." };
@@ -44,10 +51,11 @@ export function resolveChecklist(input: string, library: Library): ActionResult 
   const { entry, control, label } = matches[0]!;
   const checked = !change![1]!.startsWith("un");
   const message = (checked ? "Checked " : "Unchecked ") + label + " in " + entry.name + ".";
-  if (control.checked === checked) return { message };
+  if (control.checked === checked) return { message, speech: message };
   const app = run(entry.app, control.actions!, control.scope);
   return {
     message,
+    speech: message,
     library: {
       ...library,
       entries: library.entries.map((e) => (e === entry ? { ...entry, app } : e)),

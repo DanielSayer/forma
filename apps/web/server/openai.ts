@@ -1,12 +1,15 @@
 import OpenAI from "openai";
+import type { ResponseFormatTextConfig } from "openai/resources/responses/responses";
+import * as decision from "./decision.ts";
 import { decode, directions, format } from "./structured.ts";
 
 export class ProviderError extends Error {}
-export async function generateOpenAI(
+
+/** Streams one stored-nothing structured response and returns its text once complete. */
+async function respond(
   apiKey: string,
   model: string,
-  prompt: string,
-  definition: unknown,
+  request: { instructions: string; content: string; format: ResponseFormatTextConfig },
   transport?: typeof fetch,
 ) {
   const client = new OpenAI({
@@ -22,9 +25,9 @@ export async function generateOpenAI(
     model,
     store: false,
     stream: true,
-    instructions: directions,
-    input: [{ role: "user", content: JSON.stringify({ request: prompt, definition }) }],
-    text: { format },
+    instructions: request.instructions,
+    input: [{ role: "user", content: request.content }],
+    text: { format: request.format },
   });
   for await (const event of events) {
     if (event.type === "response.failed" || event.type === "response.incomplete")
@@ -36,22 +39,58 @@ export async function generateOpenAI(
     const parts = response.output.flatMap((item) => (item.type === "message" ? item.content : []));
     if (parts.some((part) => part.type === "refusal"))
       throw new ProviderError("The model declined this request. Try another description.");
-    const raw = parts.map((part) => (part.type === "output_text" ? part.text : "")).join("");
-    try {
-      return {
-        model: response.model,
-        raw,
-        definition: decode(raw),
-        input: response.usage?.input_tokens,
-        output: response.usage?.output_tokens,
-      };
-    } catch {
-      throw new ProviderError(
-        "OpenAI returned an invalid definition. Try simplifying the request.",
-      );
-    }
+    return {
+      model: response.model,
+      raw: parts.map((part) => (part.type === "output_text" ? part.text : "")).join(""),
+      input: response.usage?.input_tokens,
+      output: response.usage?.output_tokens,
+    };
   }
   throw new ProviderError("The response ended before generation completed.");
+}
+
+export async function generateOpenAI(
+  apiKey: string,
+  model: string,
+  prompt: string,
+  definition: unknown,
+  transport?: typeof fetch,
+) {
+  const reply = await respond(
+    apiKey,
+    model,
+    { instructions: directions, content: JSON.stringify({ request: prompt, definition }), format },
+    transport,
+  );
+  try {
+    return { ...reply, definition: decode(reply.raw) };
+  } catch {
+    throw new ProviderError("OpenAI returned an invalid definition. Try simplifying the request.");
+  }
+}
+
+/** Asks the model what a conversational request should do; returns only a validated decision. */
+export async function decideOpenAI(
+  apiKey: string,
+  model: string,
+  input: unknown,
+  transport?: typeof fetch,
+) {
+  const reply = await respond(
+    apiKey,
+    model,
+    {
+      instructions: decision.directions,
+      content: JSON.stringify(input),
+      format: decision.format,
+    },
+    transport,
+  );
+  try {
+    return decision.decode(reply.raw);
+  } catch {
+    throw new ProviderError("OpenAI returned an invalid reply. Try again.");
+  }
 }
 
 export function providerMessage(error: unknown) {

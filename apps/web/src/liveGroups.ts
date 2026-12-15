@@ -1,6 +1,6 @@
 import type { Entry, Library } from "./library";
 import { recall, type Context } from "./context";
-import { choice, players } from "./liveValues";
+import { choice, counted, GENERIC_UNITS, players } from "./liveValues";
 import { badAmount, MAX_PRESSES, plan, replay, signed } from "./livePresses";
 
 /** "everyone else", "the others", "everything else" and similar. */
@@ -19,7 +19,8 @@ export function changeOthers(
   named: Entry[] | null,
   context: Context | null,
   library: Library,
-): { message: string; library?: Library } {
+  unit = context?.unit,
+): { message: string; library?: Library; speech?: string } {
   const target = recall(context, library);
   if (!target || (named && !named.includes(target.entry))) return { message: UNKNOWN };
   const { entry, key } = target;
@@ -52,11 +53,15 @@ export function changeOthers(
   } catch (e) {
     return { message: `Nothing changed: ${e instanceof Error ? e.message : e}` };
   }
+  const names = choice(
+    others.map((v) => v.label),
+    "and",
+  );
+  const amountSpoken =
+    unit && GENERIC_UNITS.has(unit) ? counted(Math.abs(amount!), unit) : Math.abs(amount!);
   return {
-    message: `${choice(
-      others.map((v) => v.label),
-      "and",
-    )}: ${signed(amount!)} each`,
+    message: `${names}: ${signed(amount!)} each`,
+    speech: `${amountSpoken}${amount! < 0 ? " off" : ""} each for ${names}.`,
     library: {
       ...library,
       entries: library.entries.map((e) => (e.id === entry.id ? { ...entry, app } : e)),

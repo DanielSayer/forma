@@ -90,6 +90,14 @@ export function describe({ entry, value }: Candidate, library: Library): string 
   return entry.id === library.active ? value.label : `${value.label} in ${entry.name}`;
 }
 
+/** "1 point", "6 points", "1 glass": a number with its noun, for speech. */
+export function counted(n: unknown, noun: string): string {
+  const word = GENERIC_UNITS.has(noun) ? "points" : noun;
+  if (n !== 1 && n !== -1) return `${n} ${word.endsWith("s") ? word : word + "s"}`;
+  const one = /(?:ss|x|ch|sh)es$/.test(word) ? word.slice(0, -2) : word.replace(/s$/, "");
+  return `${n} ${one}`;
+}
+
 export function choice(names: string[], joiner = "or"): string {
   return names.length > 1
     ? `${names.slice(0, -1).join(", ")} ${joiner} ${names.at(-1)}`

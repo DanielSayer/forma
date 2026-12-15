@@ -3,7 +3,7 @@ import { apiModel as defaultApiModel } from "./server/apiModel.ts";
 import { loadEnv, type Plugin } from "vite";
 import { chatSession } from "./server/chatgpt.ts";
 import { allowedRequest } from "./server/origin.ts";
-import { generateOpenAI, providerMessage, ProviderError } from "./server/openai.ts";
+import { decideOpenAI, generateOpenAI, providerMessage, ProviderError } from "./server/openai.ts";
 
 // Requests must name a provider so an outdated client never lands on separately billed API usage.
 const unsupportedProvider = "Choose OpenAI API or ChatGPT plan in AI settings, then retry.";
@@ -34,7 +34,14 @@ export function generator(): Plugin {
               return;
             }
           }
-          const { prompt, definition, provider, session, model: selection } = JSON.parse(body);
+          const {
+            prompt,
+            definition,
+            input,
+            provider,
+            session,
+            model: selection,
+          } = JSON.parse(body);
           switch (req.url) {
             case "/connect":
               res.end(JSON.stringify(await chat.start()));
@@ -46,12 +53,17 @@ export function generator(): Plugin {
               res.end(JSON.stringify(await chat.signOut(session)));
               return;
             case "/generate":
+            case "/decide":
               break;
             default:
               res.writeHead(404).end("{}");
               return;
           }
-          if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 2000) {
+          const invalid =
+            req.url === "/decide"
+              ? input === undefined || input === null
+              : typeof prompt !== "string" || !prompt.trim() || prompt.length > 2000;
+          if (invalid) {
             res.writeHead(400).end("{}");
             return;
           }
@@ -65,12 +77,12 @@ export function generator(): Plugin {
             throw new ProviderError(
               "Set OPENAI_API_KEY in apps/web/.env.local and restart pnpm dev to use the separately billed API.",
             );
-          const result = await generateOpenAI(
-            key,
-            provider === "chatgpt" ? selection : apiModel,
-            prompt,
-            definition,
-          );
+          const model = provider === "chatgpt" ? selection : apiModel;
+          if (req.url === "/decide") {
+            res.end(JSON.stringify(await decideOpenAI(key, model, input)));
+            return;
+          }
+          const result = await generateOpenAI(key, model, prompt, definition);
           res.end(JSON.stringify({ ...result, ms: Math.round(performance.now() - start) }));
         } catch (error) {
           res.writeHead(502).end(JSON.stringify({ error: providerMessage(error) }));

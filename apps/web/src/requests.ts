@@ -5,12 +5,6 @@ import { resolveAction, type ActionResult } from "./liveActions";
 import { normalize } from "./commands";
 import type { Context } from "./context";
 
-export function requestsNewApp(text: string): boolean {
-  return /^(?:create|build|make|start) (?:me )?(?:a |an )?(?:new |another |separate )?(?:app|tool)\b/.test(
-    normalize(text),
-  );
-}
-
 /**
  * Handles actions and questions locally. The result's `context` is what the next request may
  * rely on: a successful named change sets it, an answered question about the same app keeps it
@@ -27,7 +21,7 @@ export function resolveRequest(
   const answer = resolveQuery(input, library);
   if (answer) {
     const kept = answer.answered && context && context.entry === answer.about ? context : undefined;
-    return { message: answer.message, context: kept };
+    return { message: answer.message, context: kept, speech: answer.speech };
   }
   const action = resolveAction(input, library, context);
   if (action) return action;
@@ -48,7 +42,12 @@ export function resolveRequest(
 }
 
 export type Conversation = { library: Library; context: Context | null };
-export type Reply = Conversation & { message?: string; error?: string };
+/** `speech` is a natural sentence to say aloud, present only when the request succeeded. */
+export type Reply = Conversation & {
+  message?: string;
+  error?: string;
+  speech?: string;
+};
 
 /**
  * One local turn: resolves the request, saves any change once and returns the library and
@@ -64,12 +63,49 @@ export function respond(text: string, current: Conversation, save = saveLibrary)
   }
   if (!result) return null;
   const context = result.context ?? null;
-  if (!result.library) return { library: current.library, context, message: result.message };
+  const said = result.speech ? { speech: result.speech } : {};
+  if (!result.library)
+    return { library: current.library, context, message: result.message, ...said };
   try {
-    return { library: save(current.library, result.library), context, message: result.message };
+    const library = save(current.library, result.library);
+    return { library, context, message: result.message, ...said };
   } catch (e) {
     return { library: current.library, context: null, error: reason(e) };
   }
+}
+
+const VOICE_LIMIT = "Connect to the internet or use the screen for that.";
+const VOICE_FAILED = "Sorry, that didn't work. Nothing changed.";
+
+/**
+ * Offline speech fallback. Never queue an unrecognised transcript for later execution.
+ */
+export function respondToVoice(text: string, current: Conversation, save = saveLibrary): Reply {
+  const reply = respond(transcript(text), current, save);
+  if (!reply)
+    return {
+      library: current.library,
+      context: null,
+      message: VOICE_LIMIT,
+      speech: VOICE_LIMIT,
+      error: VOICE_LIMIT,
+    };
+  if (reply.error) return { ...reply, speech: VOICE_FAILED };
+  return reply;
+}
+
+/**
+ * Smooths what Android recognition produces: sentence punctuation between clauses, thousands
+ * separators, and "whose" heard for "who's". Decimal points and apostrophes are kept.
+ */
+function transcript(text: string): string {
+  return text
+    .replace(/[’‘]/g, "'")
+    .replace(/(\d),(?=\d{3}\b)/g, "$1")
+    .replace(/[.!?;:]+(?=\s|$)/g, " ")
+    .replace(/\bwhose (?=winning|ahead|leading|in the lead)/gi, "who's ")
+    .replace(/\bwhat're\b/gi, "what are")
+    .trim();
 }
 
 function reason(e: unknown): string {
