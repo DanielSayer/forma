@@ -181,3 +181,17 @@ test("a browser that had chosen Ollama keeps its apps and ChatGPT session and us
   await page.getByLabel("AI provider").selectOption("chatgpt");
   await expect(page.getByText("demo")).toBeVisible();
 });
+
+test("a reply without a compiled definition installs nothing", async ({ page }) => {
+  await page.route("**/api/generate", (route) =>
+    route.fulfill({
+      json: { raw: JSON.stringify({ name: "Loose", state: {}, view: [["text", "Hi"]] }), ms: 1 },
+    }),
+  );
+  await page.goto("/");
+  await page.getByLabel("Prompt").fill("A greeting");
+  await page.getByLabel("Build app").click();
+  await expect(page.getByRole("alert")).toContainText("Expected a name");
+  await expect(page.getByText("Hi", { exact: true })).not.toBeVisible();
+  await expect(page.getByLabel("Prompt")).toHaveValue("A greeting");
+});

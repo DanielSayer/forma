@@ -14,7 +14,7 @@ async function build(page: Page, definitions: object[]) {
     route.fulfill({
       json: {
         model: "fixture",
-        raw: JSON.stringify(definitions.shift()),
+        definition: definitions.shift(),
         input: 1,
         output: 1,
         ms: 1,

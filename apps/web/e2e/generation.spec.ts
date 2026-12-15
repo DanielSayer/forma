@@ -21,7 +21,7 @@ test("a generated scoreboard shows live points and ends at the winning score acr
     ],
   };
   await page.route("**/api/generate", (route) =>
-    route.fulfill({ json: { raw: JSON.stringify(definition) } }),
+    route.fulfill({ json: { definition: definition } }),
   );
   await page.goto("/");
   const prompt = page.getByLabel("Prompt");

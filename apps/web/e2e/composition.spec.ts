@@ -29,7 +29,7 @@ test("changing behaviour preserves live data across reloads and rejected edits",
     return route.fulfill({
       json: {
         model: "fixture",
-        raw: JSON.stringify(responses.shift()),
+        definition: responses.shift(),
         input: 88,
         output: 35,
         ms: 123,
@@ -48,8 +48,8 @@ test("changing behaviour preserves live data across reloads and rejected edits",
   await preview.getByText("Knit two").click();
   await expect(preview.getByText("3", { exact: true })).toBeVisible();
   expect(requests).toEqual([
-    { prompt: "Count my stitches" },
-    { prompt: "Count by twos instead", definition: first },
+    { prompt: "Count my stitches", provider: "openai" },
+    { prompt: "Count by twos instead", definition: first, provider: "openai" },
   ]);
   await page.getByText("Inspector", { exact: true }).click();
   await expect(page.locator("aside")).toContainText("35 out");
@@ -70,7 +70,7 @@ test("a list can be edited locally on a narrow screen and cleared explicitly", a
     route.fulfill({
       json: {
         model: "fixture",
-        raw: JSON.stringify({
+        definition: {
           name: "Queue",
           state: { names: [], draft: "", show: true },
           view: [
@@ -90,7 +90,7 @@ test("a list can be edited locally on a narrow screen and cleared explicitly", a
               [["repeat", "names", [["button", "$item", [["remove", "names", "$index"]]]]]],
             ],
           ],
-        }),
+        },
       },
     }),
   );
@@ -144,7 +144,7 @@ test("a generated row checkbox keeps its selection when adding another item and 
     ],
   };
   await page.route("**/api/generate", (route) =>
-    route.fulfill({ json: { model: "fixture", raw: JSON.stringify(definition) } }),
+    route.fulfill({ json: { model: "fixture", definition: definition } }),
   );
   await page.goto("/");
   await page.getByLabel("Prompt").fill("shopping list\n");
@@ -185,7 +185,7 @@ test("focus mode retains edits and local entries while progress follows checked 
     ],
   };
   await page.route("**/api/generate", (r) =>
-    r.fulfill({ json: { raw: JSON.stringify(definition), ms: 200 } }),
+    r.fulfill({ json: { definition: definition, ms: 200 } }),
   );
   await page.goto("/");
   const prompt = page.getByLabel("Prompt");

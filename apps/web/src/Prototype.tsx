@@ -167,7 +167,7 @@ export function Prototype() {
         if (source.provider === "chatgpt") source.retry();
         throw Error(data.error ?? "Generation failed. Try again.");
       }
-      const definition = parseGeneratedDefinition(data.definition ?? JSON.parse(data.raw));
+      const definition = parseGeneratedDefinition(data.definition);
       commit(target ? editApp(library, target.id, definition) : createApp(library, definition));
       setResult(data);
       setPrompt("");

@@ -55,7 +55,7 @@ test("four-player game night by touch and conversation through the end of the ga
   await page.route("**/api/generate", (route) => {
     requests.push(route.request().postDataJSON().prompt);
     const definition = scoreboard(requests.length === 1 ? 1 : 10);
-    return route.fulfill({ json: { raw: JSON.stringify(definition), ms: 1 } });
+    return route.fulfill({ json: { definition: definition, ms: 1 } });
   });
   await page.goto("/");
   await ask(page, "Keep score for Daniel, Sarah, Josh and Emily. First to 100 wins.");
@@ -139,7 +139,7 @@ test("a pantry restocks the rest by conversation and stays readable after shoppi
   let requests = 0;
   await page.route("**/api/generate", (route) => {
     requests++;
-    return route.fulfill({ json: { raw: JSON.stringify(pantry), ms: 1 } });
+    return route.fulfill({ json: { definition: pantry, ms: 1 } });
   });
   await page.goto("/");
   await ask(page, "Track milk, eggs and rolls in the pantry");
@@ -168,7 +168,7 @@ test("failed group requests never reach the provider or change the app", async (
   const requests: string[] = [];
   await page.route("**/api/generate", (route) => {
     requests.push(route.request().postDataJSON().prompt);
-    return route.fulfill({ json: { raw: JSON.stringify(scoreboard(1)), ms: 1 } });
+    return route.fulfill({ json: { definition: scoreboard(1), ms: 1 } });
   });
   await page.goto("/");
   await ask(page, "Keep score for Daniel, Sarah, Josh and Emily. First to 100 wins.");

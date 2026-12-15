@@ -213,7 +213,7 @@ test("generated rules use live scores after a win-by-ten edit and reload", async
         ],
       ],
     };
-    return route.fulfill({ json: { raw: JSON.stringify(definition), ms: 1 } });
+    return route.fulfill({ json: { definition: definition, ms: 1 } });
   });
   await page.goto("/");
   await ask(page, "Make a scoreboard for Sarah and Josh. First to 100 wins.");

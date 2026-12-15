@@ -3,7 +3,7 @@ import { Panel } from "./Panel";
 import { CodeXml } from "lucide-react";
 import type { Entry } from "./library";
 export type Result = {
-  definition?: unknown;
+  definition: unknown;
   raw: string;
   model: string;
   input: number;
