@@ -17,7 +17,7 @@ pnpm dev
 
 Open the local URL printed by Vite. Enter submits a request and Shift+Enter inserts a line break. Interact with the generated controls, then describe a change. **Inspector** shows live state, the accepted definition, raw model output, token counts and model request time. The first request may take over a minute to load the model.
 
-Forma saves a personal library in this browser origin. **New app** returns to the creation prompt and keeps existing apps. **Home** shows launchers and live widgets. **Library** lets you search, rename, duplicate, recover deleted apps and restore earlier versions. **Undo edit** keeps data entered since the edit. See [Phase 2](docs/phase-2.md) for local commands and storage limits. Generation uses the local Vite development server and is unavailable in the static build.
+Forma saves a personal library in this browser origin. **New app** returns to the creation prompt and keeps existing apps. **Home** shows launchers and live widgets. **Library** lets you search, rename, duplicate, recover deleted apps and restore earlier versions. **Undo edit** keeps data entered since the edit. See [Phase 2](docs/phase-2.md) for local commands and storage limits. Generation uses the local Vite development server and is unavailable in the static build. To run Forma as an Android Home app, see [Android launcher](docs/android.md).
 
 ### Providers
 
@@ -40,8 +40,9 @@ For browser tests, install Chromium once with `pnpm --filter @forma/web exec pla
 - `apps/web` contains the React preview, prompt interface, inspector, local generation endpoint and Playwright tests.
 - `packages/runtime` validates definitions, evaluates expressions and executes actions independently of React.
 - `packages/platform` reserves interfaces for storage, speech, AI and device capabilities.
+- `apps/web/android` is the Capacitor Android project. It packages the same UI as a launcher.
 
-Keep native dependencies outside the runtime. Capacitor and the Android project will follow the browser prototype.
+Keep native dependencies outside the runtime.
 
 ## Project notes
 
