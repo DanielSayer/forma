@@ -1,7 +1,7 @@
 import { performance } from "node:perf_hooks";
 import { loadEnv, type Plugin } from "vite";
 import { chatSession } from "./server/chatgpt.ts";
-import { allowedRequest, deviceOrigin } from "./server/origin.ts";
+import { allowedRequest } from "./server/origin.ts";
 import { generateOpenAI, providerMessage, ProviderError } from "./server/openai.ts";
 
 // Requests must name a provider so an outdated client never lands on separately billed API usage.
@@ -15,17 +15,10 @@ export function generator(): Plugin {
       server.httpServer?.once("close", chat.disconnect);
       const env = loadEnv(server.config.mode, server.config.envDir, ["OPENAI_", "FORMA_OPENAI_"]);
       const apiModel = env.FORMA_OPENAI_MODEL || "gpt-5.4-mini";
-      const bridge = server.config.mode === "bridge";
-      if (bridge)
-        server.httpServer?.once("listening", () =>
-          server.config.logger.info(
-            "  Forma device bridge: accepting the Android debug app from " + deviceOrigin,
-          ),
-        );
       server.middlewares.use("/api", async (req, res) => {
         res.setHeader("Cache-Control", "no-store");
         res.setHeader("Content-Type", "application/json");
-        if (!allowedRequest(req, bridge)) {
+        if (!allowedRequest(req)) {
           res.writeHead(403).end("{}");
           return;
         }

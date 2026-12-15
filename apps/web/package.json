@@ -4,7 +4,6 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:bridge": "vite --mode bridge",
     "android:sync": "node scripts/android.ts",
     "android:apk": "node scripts/android.ts --apk",
     "build": "vite build",
