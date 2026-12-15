@@ -1,14 +1,14 @@
 import { drive, type Runtime } from "./drive.ts";
-import type { Case, Provider, Reply, Score } from "./types.ts";
+import type { Case, Reply, Score } from "./types.ts";
 
 // Matches the server message for an OpenAI response that failed schema decoding.
 const decodeFailure = /invalid definition/i;
 
-// Mirrors Prototype.submit: a decoded definition wins, otherwise the raw text is parsed.
-function extract(provider: Provider, reply: Reply): { definition: unknown } | Score {
+// Archived runs may contain only the raw JSON definition.
+function extract(reply: Reply): { definition: unknown } | Score {
   const { status, body } = reply;
   if (status !== 200) {
-    const decode = provider !== "ollama" && decodeFailure.test(body.error ?? "");
+    const decode = decodeFailure.test(body.error ?? "");
     return { valid: false, failed: decode ? "parse" : "transport", reason: body.error };
   }
   if (body.definition !== undefined) return { definition: body.definition };
@@ -22,10 +22,9 @@ function extract(provider: Provider, reply: Reply): { definition: unknown } | Sc
 export function score(
   rt: Runtime & { parseDefinition(input: unknown): unknown },
   test: Case,
-  provider: Provider,
   reply: Reply,
 ): Score {
-  const extracted = extract(provider, reply);
+  const extracted = extract(reply);
   if (!("definition" in extracted)) return extracted;
   let definition;
   try {

@@ -35,7 +35,7 @@ The history response referenced an undeclared collection. Both other responses u
 
 ## Reproduction
 
-Run from the repository root. The recorded directories contain live responses to synthetic prompts, metadata and summaries. The baseline used an earlier source hash covering the generator, structured decoder, OpenAI client, definition and execution files. Later hashes include all server and runtime sources. Use the recorded commit for reproduction. The stored summaries use the same median calculation for both runs.
+Run from the repository root. The recorded directories contain live responses to synthetic prompts, metadata and summaries. The baseline used an earlier source hash covering the generator, structured decoder, OpenAI client, definition and execution files. Later hashes include all server and runtime sources. Run the generation commands only with the historical checkout and its original local provider. The current runner uses OpenAI and requires explicit billing approval. The stored summaries use the same median calculation for both runs.
 
 ```sh
 node eval/compare.ts eval/baselines/f408396 eval/baselines/74404b1

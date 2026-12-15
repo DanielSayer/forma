@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, test } from "vitest";
@@ -27,6 +28,25 @@ const ok = (definition: unknown): Reply => ({
   wallMs: 1,
 });
 
+describe("evaluation CLI", () => {
+  test.each([
+    [[], "--provider openai can incur cost"],
+    [["--provider", "chatgpt"], "--provider chatgpt can incur cost"],
+    [["--provider", "ollama", "--allow-paid"], "Unknown provider"],
+  ] as const)(
+    "rejects unsafe or retired provider options %j before selecting cases",
+    (args, message) => {
+      const result = spawnSync(
+        process.execPath,
+        [resolve(import.meta.dirname, "run.ts"), ...args, "--cases", "nonexistent"],
+        { encoding: "utf8" },
+      );
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(message);
+    },
+  );
+});
+
 describe("suite", () => {
   test("has 50 to 100 uniquely named cases with a held-out share", () => {
     const ids = suite.map(({ test }) => test.id);
@@ -40,13 +60,13 @@ describe("suite", () => {
   test.each(suite.filter(({ test }) => test.seed).map(({ test }) => [test.id, test] as const))(
     "seed for %s installs and its preservation checks pass before any edit",
     (_, test) => {
-      const result = score(runtime, { ...test, steps: [] }, "ollama", ok(test.seed!.definition));
+      const result = score(runtime, { ...test, steps: [] }, ok(test.seed!.definition));
       expect(result).toMatchObject({ valid: true, preserved: true, behaved: true });
     },
   );
 
   test.each(Object.entries(references))("reference app satisfies %s", (id, definition) => {
-    const result = score(runtime, find(id), "ollama", ok(definition));
+    const result = score(runtime, find(id), ok(definition));
     expect(result).toMatchObject({ valid: true, behaved: true });
     expect(result.reason).toBeUndefined();
   });
@@ -70,7 +90,7 @@ describe("scoring", () => {
           ["button", "Pour", [["increment", "cups", 1]]],
         ],
       });
-      expect(score(runtime, test, "ollama", reply)).toMatchObject({ valid: true, behaved: true });
+      expect(score(runtime, test, reply)).toMatchObject({ valid: true, behaved: true });
     },
   );
 
@@ -78,7 +98,7 @@ describe("scoring", () => {
     const wrong = structuredClone(references["two-teams"]) as { view: unknown[][] };
     const blue = wrong.view[1][1] as unknown[][];
     blue[3] = ["button", "-1", [["increment", "blue", 1]]];
-    expect(score(runtime, find("two-teams"), "ollama", ok(wrong))).toMatchObject({
+    expect(score(runtime, find("two-teams"), ok(wrong))).toMatchObject({
       valid: true,
       behaved: false,
       failed: "behaviour",
@@ -91,7 +111,6 @@ describe("scoring", () => {
     const result = score(
       runtime,
       edit,
-      "ollama",
       ok({ name: "New", state: { n: 0 }, view: [["text", "$n"]] }),
     );
     expect(result).toMatchObject({ valid: false, failed: "semantic" });
@@ -108,7 +127,7 @@ describe("scoring", () => {
         ["button", "Reset", [["set", "count", 0]]],
       ],
     };
-    expect(score(runtime, test, "ollama", ok(hidden))).toMatchObject({
+    expect(score(runtime, test, ok(hidden))).toMatchObject({
       valid: true,
       preserved: false,
       failed: "preserve",
@@ -119,36 +138,32 @@ describe("scoring", () => {
     const result = score(
       runtime,
       find("water-goal"),
-      "ollama",
       ok({ name: "W", state: {}, view: [["text", "$x"]] }),
     );
     expect(result).toMatchObject({ valid: false, failed: "structure" });
   });
 
-  test("provider-aware extraction", () => {
+  test("decoded responses and archived raw output", () => {
     const test = find("water-goal");
     const reply = (status: number, body: Reply["body"]): Reply => ({ status, body, wallMs: 1 });
-    expect(score(runtime, test, "ollama", reply(200, { raw: "Sure! {" })).failed).toBe("parse");
+    expect(score(runtime, test, reply(200, { raw: "Sure! {" })).failed).toBe("parse");
     expect(
       score(
         runtime,
         test,
-        "openai",
         reply(502, {
           error: "OpenAI returned an invalid definition. Try simplifying the request.",
         }),
       ).failed,
     ).toBe("parse");
     expect(
-      score(runtime, test, "chatgpt", reply(502, { error: "OpenAI usage or rate limit reached." }))
-        .failed,
+      score(runtime, test, reply(502, { error: "OpenAI usage or rate limit reached." })).failed,
     ).toBe("transport");
     // OpenAI paths return a decoded definition; the raw text is the schema form, not tuples.
     expect(
       score(
         runtime,
         test,
-        "openai",
         reply(200, { raw: '{"state":[]}', definition: references["water-goal"] }),
       ),
     ).toMatchObject({ valid: true, behaved: true });
@@ -170,7 +185,7 @@ describe("statistics", () => {
       split: "dev",
       category: "c",
       gap: false,
-      provider: "ollama",
+      provider: "openai",
       status: 200,
     } as const;
     const attempt = (over: Partial<Attempt>): Attempt =>
@@ -219,7 +234,7 @@ test.skipIf(Boolean(process.env.FORMA_EVAL_RUNTIME))(
   () => {
     const timer = { name: "Timer", state: { n: 120 }, view: [["text", "$n"]] };
     const measure = (id: string, definition: unknown) =>
-      score(runtime, find(id), "ollama", ok(definition)).behaved;
+      score(runtime, find(id), ok(definition)).behaved;
     expect(measure("timer-teeth", timer)).toBe(false);
     expect(
       measure("timer-teeth", {

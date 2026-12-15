@@ -40,7 +40,7 @@ const rescored = attempts.map((a) => {
     delete unscored[key];
   return {
     ...unscored,
-    ...score(endpoint.runtime, test, a.provider, { status: a.status, body, wallMs: a.wallMs }),
+    ...score(endpoint.runtime, test, { status: a.status, body, wallMs: a.wallMs }),
   } as Attempt;
 });
 await endpoint.close();

@@ -29,7 +29,6 @@ export type Case = {
 };
 
 export type Split = "dev" | "heldout";
-export type Provider = "ollama" | "openai" | "chatgpt";
 
 export type Stage = "transport" | "parse" | "structure" | "semantic" | "preserve" | "behaviour";
 
@@ -66,7 +65,7 @@ export type Attempt = Score & {
   gap: boolean;
   repeat: number;
   attempt: number;
-  provider: Provider;
+  provider: string;
   model?: string;
   status: number;
   input?: number;

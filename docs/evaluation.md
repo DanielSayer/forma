@@ -31,7 +31,7 @@ Each attempt fails at the first stage that does not pass:
 | Stage | Passes when |
 | --- | --- |
 | transport | The endpoint returns 200. |
-| parse | Ollama text is JSON, or the OpenAI response decodes against the strict schema. A 502 reporting an invalid definition counts as parse rather than transport. |
+| parse | The OpenAI response decodes against the strict schema. A 502 reporting an invalid definition counts as a parse failure. |
 | structure | `parseDefinition` accepts the shape, components, operators and references. |
 | semantic | `openApp` installs over the seed's live state and evaluates the visible view. |
 | preserve | Edits only. The seed's live values are still visible before any interaction. |
@@ -39,7 +39,7 @@ Each attempt fails at the first stage that does not pass:
 
 **Valid** means structure and semantic passed. Preservation and behaviour are scored independently, so an edit can preserve data and still misbehave.
 
-Provider differences matter. Ollama returns text that the browser parses. The OpenAI and ChatGPT paths decode the schema on the server and return tuples, so `raw` is in schema form and the harness also stores `decoded` so the attempt can be rescored.
+The server converts OpenAI responses to runtime tuples. The harness saves both the schema response in `raw` and the tuples in `decoded` for rescoring. It can also rescore archived runs containing only raw JSON definitions.
 
 ### Metrics
 
@@ -52,22 +52,22 @@ Provider differences matter. Ollama returns text that the browser parses. The Op
 
 ## Running
 
-Install dependencies with `pnpm install`, then make sure Ollama is serving the model, by default `gpt-oss:20b`, on `127.0.0.1:11434`.
+Install dependencies with `pnpm install`. The default uses the OpenAI API key configured in `apps/web/.env.local`. Each example below makes billed requests. Start with a small sample.
 
 ```sh
 # Small dev sample, one repeat, one retry
-node eval/run.ts --split dev --limit 8 --retries 1
+node eval/run.ts --allow-paid --split dev --limit 8 --retries 1
 
 # Full suite with repeats, refusing to run if HEAD has moved
-node eval/run.ts --split all --repeats 3 --expect-commit <sha>
+node eval/run.ts --allow-paid --split all --repeats 3 --expect-commit <sha>
 
 # Specific cases
-node eval/run.ts --cases water-goal,edit-win-by-ten
+node eval/run.ts --allow-paid --cases water-goal,edit-win-by-ten
 ```
 
-Results go to `eval/results/<run>/`, which is ignored by git: `meta.json`, `attempts.jsonl` with one line per attempt including raw output, `summary.json` and `summary.md`. The first local request warms the model and is reported as `warmupMs` but not scored.
+Results go to `eval/results/<run>/`, which is ignored by git: `meta.json`, `attempts.jsonl` with one line per attempt including raw output, `summary.json` and `summary.md`. Every request counts towards the run. There is no warm-up call.
 
-The runner refuses to run if measured files are dirty unless you pass `--allow-dirty`. OpenAI and ChatGPT runs require `--allow-paid` because they are billed or use plan limits. ChatGPT also needs `--model` and the browser's session handle in the `FORMA_EVAL_SESSION` environment variable, which keeps it out of argv and shell history.
+The runner refuses to run if measured files are dirty unless you pass `--allow-dirty`. OpenAI and ChatGPT runs require `--allow-paid` because they are billed or use plan limits. To use a ChatGPT plan, supply `--provider chatgpt` with `--model` and the browser's session handle in the `FORMA_EVAL_SESSION` environment variable, which keeps it out of argv and shell history.
 
 ### Measuring a fixed revision
 
@@ -78,7 +78,7 @@ mkdir ../forma-74404b1
 git archive 74404b1 -o ../forma-74404b1/base.tar
 tar -xf ../forma-74404b1/base.tar -C ../forma-74404b1
 cd ../forma-74404b1 && pnpm install --offline --frozen-lockfile && cd -
-node eval/run.ts --repo ../forma-74404b1 --commit 74404b1 --split dev --limit 8 --out eval/baselines/74404b1-<model>-sample
+node eval/run.ts --allow-paid --repo ../forma-74404b1 --commit 74404b1 --split dev --limit 8 --out eval/baselines/74404b1-<model>-sample
 ```
 
 `--commit` labels a snapshot without git metadata. For a clone, use `--expect-commit 74404b1` instead. To check the case suite against that revision's runtime, run the tests with `FORMA_EVAL_RUNTIME=../forma-74404b1/packages/runtime/src`.
@@ -98,13 +98,13 @@ node eval/rescore.ts eval/results/<run>
 pnpm check
 ```
 
-The tests verify that every seed installs and passes its own preservation checks, that each reference passes its case, and that the suite has 50 to 100 unique cases with a held-out share. They also cover failure classification: a minus button that adds is a behaviour failure, a dropped live field is semantic and a hidden value fails preservation. Further tests check provider-aware parse and transport classification, nearest-rank percentiles, and retry accounting.
+The tests verify that every seed installs and passes its own preservation checks, that each reference passes its case, and that the suite has 50 to 100 unique cases with a held-out share. They also cover failure classification: a minus button that adds is a behaviour failure, a dropped live field is semantic and a hidden value fails preservation. Further tests check the paid-run safeguard, archived responses, parse and transport classification, nearest-rank percentiles, and retry accounting.
 
 ## Baseline
 
 See [Phase 1 measurements](phase-1.md) for the verified sample. A live run started during development measured `47f3d15` instead of 74404b1 because other commits landed while it was running. It was stopped and its outputs deleted. The replacement run used a clean checkout at 74404b1.
 
-Local Ollama runs at temperature 0, so retries often repeat the same output. Repeats mainly measure GPU nondeterminism. On the development PC, `gpt-oss:20b` runs split across CPU and GPU, so other desktop load changes latency. Record machine conditions with each baseline.
+The archived results used a local model. Record the provider, model and conditions for each new baseline before comparing latency.
 
 ## Known gaps
 
@@ -112,7 +112,7 @@ Local Ollama runs at temperature 0, so retries often repeat the same output. Rep
 - **Flat repeats cannot be scoped.** `in` only works when each repeated item is wrapped in a container. Some list steps then fall back to the first match.
 - **No browser rendering.** The harness checks runtime controls, not React output or Playwright interaction. Rendering problems, layout and the `Preview` form-submit path are not measured.
 - **Edits are single turn from fixed seeds.** Chains of create then several edits, and edits to model-generated apps, are not covered.
-- **Latency stops at the response.** Rendering and time to first token are not measured. Ollama is called without streaming.
+- **Latency stops at the response.** Rendering and time to first token are not measured.
 - **Paid providers were not exercised.** Their classification is tested with simulated replies only. The OpenAI base URL is fixed in `apps/web/server/openai.ts`, so no local fake can stand in.
 - **Small samples.** At 47 or 21 trials, one case moves a rate by 2 to 5 points. Use repeats before treating small differences as real.
 - **Custom code is not recorded.** The validation plan asks which requests need custom code. Gap cases approximate this but a per-failure capability note is still manual.

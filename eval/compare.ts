@@ -4,7 +4,7 @@ import type { Groups } from "./src/report.ts";
 import type { Summary } from "./src/stats.ts";
 
 // Prints headline metrics for a run beside a baseline, e.g.
-// node eval/compare.ts eval/results/<run> eval/baselines/74404b1-ollama-gpt-oss-20b
+// node eval/compare.ts eval/results/<run> eval/baselines/74404b1
 const [candidate, baseline] = process.argv.slice(2).map((dir) => {
   const { meta, groups } = JSON.parse(readFileSync(join(resolve(dir), "summary.json"), "utf8"));
   return { meta, groups: groups as Groups };

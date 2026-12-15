@@ -6,7 +6,7 @@ import { suite } from "./cases/index.ts";
 import { revision, start } from "./src/endpoint.ts";
 import { table, write } from "./src/report.ts";
 import { score } from "./src/score.ts";
-import type { Attempt, Provider, Split } from "./src/types.ts";
+import type { Attempt, Split } from "./src/types.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { values: args } = parseArgs({
@@ -16,7 +16,7 @@ const { values: args } = parseArgs({
     limit: { type: "string" },
     repeats: { type: "string", default: "1" },
     retries: { type: "string", default: "0" },
-    provider: { type: "string", default: "ollama" },
+    provider: { type: "string", default: "openai" },
     model: { type: "string" },
     commit: { type: "string" },
     "expect-commit": { type: "string" },
@@ -30,10 +30,10 @@ const { values: args } = parseArgs({
 if (!["0", "1"].includes(args.retries)) throw Error("Choose zero or one retry");
 if (!Number.isSafeInteger(Number(args.repeats)) || Number(args.repeats) < 1)
   throw Error("Expected a positive repeat count");
-const provider = args.provider as Provider;
-if (!["ollama", "openai", "chatgpt"].includes(provider)) throw Error("Unknown provider");
+const provider = args.provider;
+if (provider !== "openai" && provider !== "chatgpt") throw Error("Unknown provider");
 // The API key path is billed per token and plan calls consume usage limits.
-if (provider !== "ollama" && !args["allow-paid"])
+if (!args["allow-paid"])
   throw Error(`--provider ${provider} can incur cost or use plan limits. Pass --allow-paid.`);
 // Session handles stay out of argv, where process listings and shell history expose them.
 const session = provider === "chatgpt" ? process.env.FORMA_EVAL_SESSION : undefined;
@@ -67,25 +67,20 @@ const { runtime } = endpoint;
 const request = (prompt: string, definition?: unknown) =>
   endpoint.generate({ prompt, definition, provider, session, model: args.model });
 
-// Loading weights dominates the first local request, so it is timed but never scored.
-const warm =
-  provider === "ollama" ? await request("Make a counter with a plus button.") : undefined;
 const meta = {
   runId,
   startedAt: new Date().toISOString(),
   provider,
-  model: warm?.body.model ?? args.model,
+  model: args.model,
   ...source,
   split: args.split,
   cases: selected.map(({ test }) => test.id),
   repeats: Number(args.repeats),
   retries: Number(args.retries),
-  warmupMs: warm?.wallMs,
   node: process.version,
 };
 writeFileSync(join(out, "meta.json"), JSON.stringify(meta, null, 2));
 console.log(`Run ${runId}: ${selected.length} cases × ${meta.repeats} → ${out}`);
-if (warm) console.log(`Warm-up ${warm.status} in ${warm.wallMs} ms`);
 
 const attempts: Attempt[] = [];
 for (let repeat = 0; repeat < meta.repeats; repeat++) {
@@ -95,7 +90,7 @@ for (let repeat = 0; repeat < meta.repeats; repeat++) {
       test.seed && runtime.openApp(test.seed.definition, test.seed.state).definition;
     for (let attempt = 1; attempt <= meta.retries + 1; attempt++) {
       const reply = await request(test.prompt, definition);
-      const result = score(runtime, test, provider, reply);
+      const result = score(runtime, test, reply);
       const record: Attempt = {
         ...result,
         run: runId,
@@ -115,8 +110,12 @@ for (let repeat = 0; repeat < meta.repeats; repeat++) {
         wallMs: reply.wallMs,
         raw: reply.body.raw,
         // OpenAI paths decode server-side, so their raw text alone cannot be rescored.
-        decoded: provider === "ollama" ? undefined : reply.body.definition,
+        decoded: reply.body.definition,
       };
+      if (record.model && meta.model !== record.model) {
+        meta.model = record.model;
+        writeFileSync(join(out, "meta.json"), JSON.stringify(meta, null, 2));
+      }
       attempts.push(record);
       appendFileSync(log, JSON.stringify(record) + "\n");
       const verdict = result.failed ? `${result.failed}: ${result.reason?.split("\n")[0]}` : "pass";
