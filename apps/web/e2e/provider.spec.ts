@@ -44,7 +44,12 @@ test("ChatGPT requires a connected session and never falls back to API billing",
 
   await providers.selectOption("chatgpt");
   await page.keyboard.press("Escape");
-  await expect(page.getByLabel("Build app")).toBeDisabled();
+  let generations = 0;
+  await page.route("**/api/generate", (r) => (generations++, r.abort()));
+  await page.getByLabel("Build app").click();
+  await expect(page.getByText(/Sign in with ChatGPT to make this/)).toBeVisible();
+  expect(generations).toBe(0);
+  await page.unroute("**/api/generate");
   await openSettings(page);
   await expect(page.getByRole("button", { name: "Continue with ChatGPT" })).toBeVisible();
   const response = await request.post("/api/generate", {
@@ -199,4 +204,49 @@ test("a reply without a compiled definition installs nothing", async ({ page }) 
   await expect(page.getByRole("alert")).toContainText("Expected a name");
   await expect(page.getByText("Hi", { exact: true })).not.toBeVisible();
   await expect(page.getByLabel("Prompt")).toHaveValue("A greeting");
+});
+
+test("a request made before ChatGPT sign-in runs by itself once connected", async ({ page }) => {
+  let checks = 0;
+  const generations: Record<string, unknown>[] = [];
+  await page.route("**/api/connect", (r) =>
+    r.fulfill({ json: { session: "fresh", url: "about:blank#sign-in" } }),
+  );
+  await page.route("**/api/session", (r) =>
+    r.fulfill({
+      json:
+        ++checks < 2
+          ? { pending: true }
+          : { account: "demo", models: [{ id: "one", name: "First" }] },
+    }),
+  );
+  await page.route("**/api/generate", (route) => {
+    generations.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: {
+        definition: {
+          name: "Rain",
+          state: { days: 0 },
+          view: [["button", "Rainy day", [["increment", "days", 1]]]],
+        },
+        ms: 1,
+      },
+    });
+  });
+  await page.goto("/");
+  await openSettings(page);
+  await page.getByLabel("AI provider").selectOption("chatgpt");
+  await page.keyboard.press("Escape");
+
+  await page.getByLabel("Prompt").fill("A rainy day counter");
+  await page.getByLabel("Build app").click();
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Continue with ChatGPT" }).click();
+  await (await popup).close();
+
+  await expect(page.getByRole("button", { name: "Rainy day" })).toBeVisible();
+  await expect(page.getByLabel("Prompt")).toHaveValue("");
+  expect(generations).toEqual([
+    { prompt: "A rainy day counter", provider: "chatgpt", session: "fresh", model: "one" },
+  ]);
 });

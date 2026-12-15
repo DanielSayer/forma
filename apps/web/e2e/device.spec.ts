@@ -113,27 +113,28 @@ test("the tablet signs in with ChatGPT and creates a working app without a compu
   await asTablet(page, counter);
   await page.goto("/");
   await page.getByLabel("Prompt").fill("Count my stitches");
-  await expect(page.getByLabel("Build app")).toBeDisabled();
+  await page.getByLabel("Build app").click();
+  await expect(page.getByText(/Sign in with ChatGPT to make this/)).toBeVisible();
+  expect(await generated(page)).toHaveLength(0);
+
+  await page.getByRole("button", { name: "Continue with ChatGPT" }).click();
+  await expect(page.getByText(/Finish signing in to ChatGPT/)).toBeVisible();
+  // The request runs by itself once sign-in completes, without asking again.
+  const app = page.getByRole("region", { name: / window$/ });
+  await app.getByRole("button", { name: "Add stitch" }).click();
+  await expect(app.getByText("Stitches: 1")).toBeVisible();
+  await expect(page.getByLabel("Prompt")).toHaveValue("");
+
+  const [request] = await generated(page);
+  expect(request).toMatchObject({ provider: "chatgpt", model: "plan-fast" });
+  expect(JSON.parse(request.payload).input[0].content).toContain("Count my stitches");
 
   await page.getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog");
   await expect(settings).toContainText("go straight from this tablet to OpenAI");
   await expect(settings).toContainText("Anyone using this tablet can create and edit apps");
-  await settings.getByRole("button", { name: "Continue with ChatGPT" }).click();
-  await expect(settings).toContainText("Finish signing in in the browser");
   await expect(settings.getByText("sam@example.com")).toBeVisible();
   await settings.getByLabel("ChatGPT model").selectOption("plan-deep");
-  await page.keyboard.press("Escape");
-
-  await page.getByLabel("Build app").click();
-  const app = page.getByRole("region", { name: / window$/ });
-  await app.getByRole("button", { name: "Add stitch" }).click();
-  await expect(app.getByText("Stitches: 1")).toBeVisible();
-
-  const [request] = await generated(page);
-  expect(request).toMatchObject({ provider: "chatgpt", model: "plan-deep" });
-  expect(JSON.parse(request.payload).input[0].content).toContain("Count my stitches");
-
   await page.reload();
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByLabel("ChatGPT model")).toHaveValue("plan-deep");
@@ -195,7 +196,8 @@ test("a personal API key is added and removed natively and never falls back to C
   await page.keyboard.press("Escape");
   await page.getByLabel("Prompt").fill("Count by twos instead");
   await page.getByLabel("Send request").click();
-  await expect(page.getByText("Connect a provider to create or edit an app.")).toBeVisible();
+  await expect(page.getByText(/Add an OpenAI API key to make this/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add API key" })).toBeVisible();
 
   // Existing tools keep working locally without any provider.
   await page

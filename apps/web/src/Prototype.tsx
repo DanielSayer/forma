@@ -6,7 +6,16 @@ import {
   useLayoutEffect,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { Check, Droplets, LayoutGrid, ListChecks, Pencil, Settings2, Trophy } from "lucide-react";
+import {
+  Check,
+  Droplets,
+  LayoutGrid,
+  ListChecks,
+  LoaderCircle,
+  Pencil,
+  Settings2,
+  Trophy,
+} from "lucide-react";
 import { parseGeneratedDefinition, type App } from "@forma/runtime";
 import { Button } from "./ui/button";
 import { Inspector, type Result } from "./Inspector";
@@ -63,6 +72,8 @@ export function Prototype() {
   const [prompt, setPrompt] = useState("");
   const [result, setResult] = useState<Result & { id: string }>();
   const [busy, setBusy] = useState(false);
+  // A request waiting for AI sign-in. It runs by itself once the provider is ready.
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   // What "everyone else" leaves out. Kept in memory only, so a reload forgets it.
   const [context, setContext] = useState<Context | null>(null);
@@ -168,6 +179,7 @@ export function Prototype() {
   const command = prompt.trim() ? parseCommand(prompt.trim(), library) : null;
   async function submit() {
     if (!prompt.trim() || busy) return;
+    setPending(false);
     if (command) {
       if (dispatch(command)) {
         setPrompt("");
@@ -188,7 +200,8 @@ export function Prototype() {
     }
     setContext(null);
     if (!source.ready) {
-      setError("Connect a provider to create or edit an app.");
+      setPending(true);
+      setError("");
       return;
     }
     const target = requestsNewApp(prompt) ? undefined : revision;
@@ -228,6 +241,11 @@ export function Prototype() {
     return () => window.removeEventListener(homeEvent, goHome);
   }, []);
 
+  const resume = useEffectEvent(() => {
+    if (pending && source.ready && !busy) void submit();
+  });
+  useEffect(() => resume(), [pending, source.ready]);
+
   const placeholder = revision
     ? `Ask or change ${revision.name}…`
     : empty
@@ -250,7 +268,7 @@ export function Prototype() {
             prompt={prompt}
             placeholder={placeholder}
             busy={busy}
-            canSend={Boolean(prompt.trim()) && !(empty && !command && !source.ready)}
+            canSend={Boolean(prompt.trim())}
             sendLabel={empty ? "Build app" : "Send request"}
             onPrompt={setPrompt}
             onSubmit={() => void submit()}
@@ -260,6 +278,11 @@ export function Prototype() {
                 <p role="status" className="thinking">
                   {revision && !requestsNewApp(prompt) ? "Changing " + revision.name : "Making it"}…
                 </p>
+              </Bubble>
+            )}
+            {pending && !busy && (
+              <Bubble onDismiss={() => setPending(false)}>
+                <Setup source={source} />
               </Bubble>
             )}
             {notice && (
@@ -279,7 +302,7 @@ export function Prototype() {
                 )}
               </Bubble>
             )}
-            {empty && !busy && !notice && !error && (
+            {empty && !busy && !pending && !notice && !error && (
               <div className="ideas">
                 {suggestions.map(({ icon: Icon, title, text }) => (
                   <button
@@ -438,6 +461,32 @@ function swipeUp(open: () => void) {
     window.addEventListener("pointerup", end);
     window.addEventListener("pointercancel", end);
   };
+}
+
+/** Asks for the one step needed before AI can answer, instead of sending people to Settings. */
+function Setup({ source }: { source: ReturnType<typeof useProvider> }) {
+  const chatgpt = source.provider === "chatgpt";
+  return (
+    <>
+      <p>
+        {source.waiting && chatgpt
+          ? "Finish signing in to ChatGPT. Your request will run when you're back."
+          : chatgpt
+            ? "Sign in with ChatGPT to make this. Your request will run as soon as you're connected."
+            : "Add an OpenAI API key to make this. Your request will run once it's saved."}
+      </p>
+      {source.problem && <p role="alert">{source.problem}</p>}
+      <Button disabled={source.waiting} onClick={() => void source.setup()}>
+        {source.waiting ? (
+          <LoaderCircle className="animate-spin" />
+        ) : chatgpt ? (
+          "Continue with ChatGPT"
+        ) : (
+          "Add API key"
+        )}
+      </Button>
+    </>
+  );
 }
 
 function AppTimer({
