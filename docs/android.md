@@ -31,7 +31,7 @@ pnpm dev:bridge                       # Vite on port 5173 accepting the Android 
 adb reverse tcp:5173 tcp:5173         # forward the device's localhost:5173 to it
 ```
 
-Provider setup is the same as the browser prototype. Local Ollama and `OPENAI_API_KEY` stay on the computer. ChatGPT plan sign-in from the device is untested.
+Provider setup is the same as the browser prototype. `OPENAI_API_KEY` and ChatGPT tokens stay on the computer. ChatGPT plan sign-in from the device is untested.
 
 Without the bridge, Forma explains that it can't reach it and keeps the existing apps usable.
 

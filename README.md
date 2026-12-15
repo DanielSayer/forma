@@ -15,17 +15,16 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the local URL printed by Vite. Enter submits a request and Shift+Enter inserts a line break. Interact with the generated controls, then describe a change. **Inspector** shows live state, the accepted definition, raw model output, token counts and model request time. The first request may take over a minute to load the model.
+Open the local URL printed by Vite. Enter submits a request and Shift+Enter inserts a line break. Interact with the generated controls, then describe a change. **Inspector** shows live state, the accepted definition, raw model output, token counts and model request time.
 
 Forma saves a personal library in this browser origin. **New app** returns to the creation prompt and keeps existing apps. **Home** shows launchers and live widgets. **Library** lets you search, rename, duplicate, recover deleted apps and restore earlier versions. **Undo edit** keeps data entered since the edit. See [Phase 2](docs/phase-2.md) for local commands and storage limits. Generation uses the local Vite development server and is unavailable in the static build. To run Forma as an Android Home app, see [Android launcher](docs/android.md).
 
 ### Providers
 
-- **Local Ollama** is the default until you select a provider. The separately billed API must be selected explicitly. Start [Ollama](https://ollama.com/) with `gpt-oss:20b` installed, or set `FORMA_MODEL` to another installed model.
 - **ChatGPT plan** opens [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source). Select **Continue with ChatGPT**, grant plan usage if eligible, return to Forma and choose a listed model. The prototype supports one account per local installation. After signing in, return to the same browser profile and URL to restore the connection and selected model across tabs and server restarts. A revoked or expired refresh token requires another sign-in.
-- **OpenAI API** uses separate API billing. Put `OPENAI_API_KEY` in the ignored `apps/web/.env.local` and restart Vite. Set `FORMA_OPENAI_MODEL` there to override `gpt-5.4-mini`. Choose a model that supports structured outputs. Never prefix the key with `VITE_`.
+- **OpenAI API** is the default unless this browser has a saved ChatGPT session. It uses separate API billing. Put `OPENAI_API_KEY` in the ignored `apps/web/.env.local` and restart Vite. Set `FORMA_OPENAI_MODEL` there to override `gpt-5.4-mini`. Choose a model that supports structured outputs. Never prefix the key with `VITE_`.
 
-Both OpenAI options send the prompt and, for edits, the current app definition to OpenAI. Definitions can include personal information and initial values. Live state is kept separately. Forma never switches to a paid API request on failure. The browser remembers a private Forma session handle. Anyone using that browser profile can use the connected plan.
+Both OpenAI options send the prompt and, for edits, the current app definition to OpenAI. Definitions can include personal information and initial values. Live state is kept separately. Forma never switches to a paid API request on failure, and the server refuses requests that name no provider. The browser remembers a private Forma session handle. Anyone using that browser profile can use the connected plan.
 
 Forma stores the OAuth grant encrypted in `~/.forma/session.enc` with the key in the operating system keyring. Access and refresh tokens stay on the server. A working system keyring is required. **Disconnect** clears the session across tabs and attempts to revoke the renewable grant with OpenAI. If revocation fails, remove the connection in ChatGPT settings. The local registration file at `~/.forma/registration.json` stores the host ID, issued client ID and account subject. Use this single-user development server only on a trusted machine.
 
