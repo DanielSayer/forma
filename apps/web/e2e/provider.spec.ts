@@ -41,11 +41,10 @@ test("ChatGPT requires a connected session and never falls back to API billing",
   await page.goto("/");
   await page.getByLabel("Prompt").fill("A rainy day counter");
   await openSettings(page);
-  const providers = page.getByLabel("AI provider");
-  await expect(providers).toHaveValue("openai");
-  await expect(providers.locator("option")).toHaveText(["ChatGPT plan", "OpenAI API"]);
+  const providers = page.getByRole("radiogroup", { name: "AI provider" });
+  await expect(providers.getByRole("radio", { name: "OpenAI API" })).toBeChecked();
 
-  await providers.selectOption("chatgpt");
+  await providers.getByRole("radio", { name: "ChatGPT plan" }).check();
   await page.keyboard.press("Escape");
   let generations = 0;
   await page.route("**/api/generate", (r) => (generations++, r.abort()));
@@ -61,8 +60,10 @@ test("ChatGPT requires a connected session and never falls back to API billing",
   });
   expect(response.ok()).toBe(false);
   expect((await response.json()).error).toContain("Reconnect");
-  await providers.selectOption("openai");
-  await expect(page.getByRole("dialog").getByText(/API usage is billed separately/)).toBeVisible();
+  await providers.getByRole("radio", { name: "OpenAI API" }).check();
+  await expect(
+    page.getByRole("dialog").getByText(/API key configured on the Forma server/),
+  ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Prompt")).toHaveValue("A rainy day counter");
 });
@@ -93,7 +94,7 @@ test("OpenAI preview uses the compiled definition while preserving raw output in
   await developerMode(page);
   await page.goto("/");
   await openSettings(page);
-  await page.getByLabel("AI provider").selectOption("openai");
+  await page.getByRole("radio", { name: "OpenAI API" }).check();
   await page.keyboard.press("Escape");
   await page.getByLabel("Prompt").fill("A timer");
   await page.getByLabel("Build app").click();
@@ -149,7 +150,7 @@ test("a new tab restores the connection and disconnect removes it across tabs", 
   await expect(other.getByRole("button", { name: "Continue with ChatGPT" })).toBeVisible();
   await other.reload();
   await openSettings(other);
-  await expect(other.getByLabel("AI provider")).toHaveValue("openai");
+  await expect(other.getByRole("radio", { name: "OpenAI API" })).toBeChecked();
 });
 
 test("a browser that had chosen Ollama keeps its apps and ChatGPT session and uses the OpenAI API", async ({
@@ -190,8 +191,8 @@ test("a browser that had chosen Ollama keeps its apps and ChatGPT session and us
   expect(requests[1].session).toBeUndefined();
 
   await openSettings(page);
-  await expect(page.getByLabel("AI provider")).toHaveValue("openai");
-  await page.getByLabel("AI provider").selectOption("chatgpt");
+  await expect(page.getByRole("radio", { name: "OpenAI API" })).toBeChecked();
+  await page.getByRole("radio", { name: "ChatGPT plan" }).check();
   await expect(page.getByText("demo")).toBeVisible();
 });
 
@@ -238,7 +239,7 @@ test("a request made before ChatGPT sign-in runs by itself once connected", asyn
   });
   await page.goto("/");
   await openSettings(page);
-  await page.getByLabel("AI provider").selectOption("chatgpt");
+  await page.getByRole("radio", { name: "ChatGPT plan" }).check();
   await page.keyboard.press("Escape");
 
   await page.getByLabel("Prompt").fill("A rainy day counter");

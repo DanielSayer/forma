@@ -1,4 +1,11 @@
-import { ExternalLink } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ExternalLink,
+  KeyRound,
+  MessageCircle,
+  ShieldCheck,
+} from "lucide-react";
 import type { ReactNode } from "react";
 
 export type Source = "openai" | "chatgpt";
@@ -22,28 +29,71 @@ export function pickModel(models: Choice[] | undefined) {
 export function ProviderSettings({
   busy,
   provider,
+  connected,
   onProvider,
   children,
 }: {
   busy: boolean;
   provider: Source;
+  connected?: boolean;
   onProvider: (next: Source) => void;
   children: ReactNode;
 }) {
   return (
     <div className="settings">
-      <label>
-        AI provider
-        <select
-          disabled={busy}
-          value={provider}
-          onChange={(e) => onProvider(e.target.value as Source)}
-        >
-          <option value="chatgpt">ChatGPT plan</option>
-          <option value="openai">OpenAI API</option>
-        </select>
-      </label>
-      {children}
+      <div className="provider-heading">
+        <h3 id="provider-title">AI provider</h3>
+        {connected !== undefined && (
+          <span data-connected={connected}>{connected ? "Connected" : "Not connected"}</span>
+        )}
+      </div>
+      <div role="radiogroup" aria-labelledby="provider-title" className="provider-options">
+        {(["chatgpt", "openai"] as const).map((id) => {
+          const chat = id === "chatgpt";
+          const Icon = chat ? MessageCircle : KeyRound;
+          const title = chat ? "ChatGPT plan" : "OpenAI API";
+          return (
+            <label key={id} className="provider-option" data-provider={id}>
+              <input
+                type="radio"
+                name="provider"
+                aria-label={title}
+                disabled={busy}
+                checked={id === provider}
+                onChange={() => onProvider(id)}
+              />
+              <span className="provider-icon">
+                <Icon aria-hidden="true" />
+              </span>
+              <span>
+                {title}
+                <small>
+                  {chat ? "Use your ChatGPT subscription" : "Pay per use with an API key"}
+                </small>
+              </span>
+              <span className="provider-mark">
+                {id === provider && <Check strokeWidth={3} aria-hidden="true" />}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      <div className="connection">{children}</div>
+      <details className="privacy">
+        <summary>
+          <ShieldCheck aria-hidden="true" /> Privacy and access <ChevronDown aria-hidden="true" />
+        </summary>
+        <p>
+          Forma sends your requests, recent conversation and app names to OpenAI. It also sends
+          controls and values from apps it inspects, and definitions for edits.
+        </p>
+        <p>
+          Anyone using this device can use the connected account.{" "}
+          {provider === "openai"
+            ? "API usage is billed separately from ChatGPT."
+            : "Requests count towards your plan limits."}
+        </p>
+      </details>
     </div>
   );
 }

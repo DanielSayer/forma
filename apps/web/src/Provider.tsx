@@ -119,18 +119,16 @@ function useServerProvider() {
     return (
       <ProviderSettings
         busy={busy}
+        connected={provider === "chatgpt" ? ready : undefined}
         provider={provider}
         onProvider={(next) => {
           localStorage.setItem("forma.local", String(next !== "chatgpt"));
           setProvider(next);
         }}
       >
-        <p>
-          {"Your requests, recent conversation turns, app names, selected app controls and values, and app definitions go to OpenAI. " +
-            (provider === "openai"
-              ? "API usage is billed separately."
-              : "Requests use your ChatGPT plan.")}
-        </p>
+        {provider === "openai" && (
+          <p>Uses the API key configured on the Forma server. API usage is billed separately.</p>
+        )}
         {provider === "chatgpt" && (
           <>
             {status.error && <p role="alert">{status.error}</p>}

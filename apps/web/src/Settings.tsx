@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Panel } from "./Panel";
+import { CodeXml } from "lucide-react";
 
 const developerKey = "forma.developer";
 
@@ -25,20 +26,21 @@ export function Settings({
   onDeveloper: (on: boolean) => void;
 }) {
   return (
-    <Panel title="Settings" trigger={trigger}>
-      <h3>AI</h3>
+    <Panel title="Settings" trigger={trigger} className="settings-panel">
       {provider}
-      <h3>Developer</h3>
       <label className="toggle">
+        <CodeXml aria-hidden="true" />
+        <span>
+          Developer mode
+          <small>Inspect app data, definitions and AI output.</small>
+        </span>
         <input
           type="checkbox"
+          role="switch"
+          aria-label="Developer mode"
           checked={developer}
           onChange={(e) => onDeveloper(e.target.checked)}
         />
-        <span>
-          Developer mode
-          <small>Show definitions, live state and model output in app windows.</small>
-        </span>
       </label>
     </Panel>
   );

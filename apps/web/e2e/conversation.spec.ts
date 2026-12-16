@@ -76,7 +76,7 @@ test("Home asks before changing either game and the open game works offline", as
     await askOffline(page, "Go home");
   }
   await openSettings(page);
-  await page.getByLabel("AI provider").selectOption("chatgpt");
+  await page.getByRole("radio", { name: "ChatGPT plan" }).check();
   await page.keyboard.press("Escape");
   const before = await page.evaluate(() => localStorage.getItem("forma.library.v1"));
   await askOffline(page, "Give Sarah five points");

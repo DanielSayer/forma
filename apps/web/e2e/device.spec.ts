@@ -139,8 +139,9 @@ test("the tablet signs in with ChatGPT and creates a working app without a compu
 
   await page.getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog");
-  await expect(settings).toContainText("go straight from this tablet to OpenAI");
-  await expect(settings).toContainText("Anyone using this tablet can create and edit apps");
+  await settings.getByText("Privacy and access").click();
+  await expect(settings.getByText(/Forma sends your requests/)).toBeVisible();
+  await expect(settings.getByText(/Anyone using this device/)).toBeVisible();
   await expect(settings.getByText("sam@example.com")).toBeVisible();
   await settings.getByLabel("ChatGPT model").selectOption("plan-deep");
   await page.reload();
@@ -150,6 +151,32 @@ test("the tablet signs in with ChatGPT and creates a working app without a compu
   await expect(page.getByRole("button", { name: "Continue with ChatGPT" })).toBeVisible();
 });
 
+test("narrow Settings keeps provider and developer controls reachable after expanding privacy", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 560 });
+  await asTablet(page, counter);
+  await page.goto("/");
+  const open = page.getByRole("button", { name: "Settings" });
+  await open.click();
+  const panel = page.getByRole("dialog");
+  const api = panel.getByRole("radio", { name: "OpenAI API" });
+  await api.check();
+  await expect(panel.getByText("Not connected")).toBeVisible();
+  const billing = panel.getByText(/API usage is billed separately/);
+  await expect(billing).toBeHidden();
+  await panel.getByText("Privacy and access").click();
+  await expect(billing).toBeVisible();
+  const developer = panel.getByRole("switch", { name: "Developer mode" });
+  await developer.click();
+  await expect(developer).toBeInViewport({ ratio: 1 });
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.reload();
+  await open.click();
+  await expect(api).toBeChecked();
+  await expect(developer).toBeChecked();
+});
+
 test("a personal API key is added and removed natively and never falls back to ChatGPT", async ({
   page,
 }) => {
@@ -157,8 +184,8 @@ test("a personal API key is added and removed natively and never falls back to C
   await page.goto("/");
   await page.getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog");
-  await settings.getByLabel("AI provider").selectOption("openai");
-  await expect(settings).toContainText("billed to your API key's OpenAI account");
+  await settings.getByRole("radio", { name: "OpenAI API" }).check();
+  await expect(settings.getByText(/Pay per use/)).toBeVisible();
   await settings.getByRole("button", { name: "Add API key" }).click();
   await expect(settings.getByText("API key saved on this tablet")).toBeVisible();
   await expect(settings.getByLabel("API model ID")).toHaveValue("gpt-6-luna");

@@ -6,7 +6,6 @@ import { PlanAccount, ProviderSettings, pickModel, type Source } from "./Provide
 
 const choice = "forma.device-provider";
 const apiModelKey = "forma.api-model";
-const shared = " Anyone using this tablet can create and edit apps with it until you remove it.";
 
 function ApiModelField({ value, save }: { value: string; save: (id: string) => void }) {
   const [draft, setDraft] = useState(value);
@@ -138,6 +137,7 @@ export function useNativeProvider() {
     return (
       <ProviderSettings
         busy={busy}
+        connected={ready}
         provider={provider}
         onProvider={(next) => {
           localStorage.setItem(choice, next);
@@ -145,13 +145,6 @@ export function useNativeProvider() {
           setError("");
         }}
       >
-        <p>
-          Your requests, recent conversation turns, app names, selected app controls and values, and
-          app definitions go straight from this tablet to OpenAI.{" "}
-          {provider === "openai"
-            ? "Usage is billed to your API key's OpenAI account, separately from ChatGPT." + shared
-            : "Requests use your ChatGPT plan's limits." + shared}
-        </p>
         {provider === "openai" && (
           <ApiModelField
             value={apiId}
@@ -168,15 +161,17 @@ export function useNativeProvider() {
         {provider === "openai" ? (
           status?.apiKey ? (
             <>
-              <span>
+              <span className="key-saved">
                 <i className="connected" /> API key saved on this tablet
               </span>
-              <Button variant="outline" disabled={disabled} onClick={enterKey}>
-                Replace API key
-              </Button>
-              <Button variant="outline" disabled={disabled} onClick={removeKey}>
-                Remove API key
-              </Button>
+              <div className="key-actions">
+                <Button variant="outline" disabled={disabled} onClick={enterKey}>
+                  Replace API key
+                </Button>
+                <Button variant="outline" disabled={disabled} onClick={removeKey}>
+                  Remove API key
+                </Button>
+              </div>
             </>
           ) : (
             <Button disabled={disabled || !status} onClick={enterKey}>

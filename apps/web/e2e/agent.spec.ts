@@ -41,7 +41,7 @@ test.beforeEach(async ({ page }) => {
 
 test("an online spoken question prompts for connection when signed out", async ({ page }) => {
   await openSettings(page);
-  await page.getByLabel("AI provider").selectOption("chatgpt");
+  await page.getByRole("radio", { name: "ChatGPT plan" }).check();
   await page.keyboard.press("Escape");
   const before = await saved(page);
   await say(page, "What does my hydration tally look like so far?");
@@ -52,7 +52,7 @@ test("an online spoken question prompts for connection when signed out", async (
 test("Settings fully covers the assistant, sign-in reply and dock", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await openSettings(page);
-  await page.getByLabel("AI provider").selectOption("chatgpt");
+  await page.getByRole("radio", { name: "ChatGPT plan" }).check();
   await page.keyboard.press("Escape");
   await say(page, "What does my hydration tally look like so far?");
   await expect(page.getByText(/Sign in with ChatGPT to ask Forma/)).toBeVisible();
@@ -68,8 +68,8 @@ test("Settings fully covers the assistant, sign-in reply and dock", async ({ pag
     const actual = await panel.screenshot({ animations: "disabled" });
     expect(actual.equals(expected), `Desktop visible through Settings at ${width}px`).toBe(true);
   }
-  await panel.getByLabel("AI provider").selectOption("openai");
-  await expect(panel.getByLabel("AI provider")).toHaveValue("openai");
+  await panel.getByRole("radio", { name: "OpenAI API" }).check();
+  await expect(panel.getByRole("radio", { name: "OpenAI API" })).toBeChecked();
 });
 
 test("voice and text share context across a closed tracker and a new app without editing the focused game", async ({
