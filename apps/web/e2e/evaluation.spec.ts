@@ -1,3 +1,6 @@
+import { scenarios } from "./evaluation/scenarios";
+import { fixtures } from "./evaluation/fixtures";
+
 import { expect, test } from "@playwright/test";
 import { measure, type Measurement } from "./evaluation/measure";
 
@@ -36,6 +39,8 @@ test("a rendered turn counts both calls, reports missing usage and stops before 
     { endpoint: "/api/decide", status: 200, model: "fixture", input: 50, output: 9 },
     { endpoint: "/api/generate", status: 200 },
   ]);
+  expect(results[0].reply).toContain("Created Laundry");
+  expect(results[0].visibleApp).toContain("Loads: 0");
   expect(results[0].elapsedMs).toBeGreaterThan(0);
   await expect(turn("question", "How many?", async () => {})).rejects.toThrow(
     "Request limit reached",
@@ -43,3 +48,18 @@ test("a rendered turn counts both calls, reports missing usage and stops before 
   expect(requests).toBe(2);
   expect(results[1]).toMatchObject({ calls: [], error: "Request limit reached" });
 });
+
+for (const scenario of scenarios) {
+  test("rendered evaluation with simulated provider: " + scenario.id, async ({ page }) => {
+    await fixtures(page);
+    const budget = { remaining: 32 };
+    const results: Measurement[] = [];
+    const turn = await measure(page, budget, (result) => results.push(result));
+    await page.goto("/");
+    await scenario.run(page, turn);
+    expect(results.map((r) => r.kind)).toEqual(
+      expect.arrayContaining(["create", "action", "question", "edit", "unsupported"]),
+    );
+    expect(results.find((r) => r.kind === "action")?.calls).toHaveLength(3);
+  });
+}

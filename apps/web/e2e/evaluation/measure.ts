@@ -12,6 +12,8 @@ export type Measurement = {
   prompt: string;
   calls: Call[];
   elapsedMs?: number;
+  reply?: string;
+  visibleApp?: string;
   error?: string;
 };
 
@@ -65,6 +67,11 @@ export async function measure(
         { timeout: 390000 },
       );
       result.elapsedMs = Math.round(performance.now() - start);
+      // Retain what the evaluator saw so a locator miss can be distinguished from a bad tool.
+      result.reply = (await page.locator(".notice").allInnerTexts()).at(-1);
+      result.visibleApp = (await page.getByRole("region", { name: / window$/ }).allInnerTexts())
+        .join("\n")
+        .slice(0, 2000);
       const alert = page.getByRole("alert").first();
       if (await alert.isVisible()) throw Error(await alert.innerText());
       if (!result.calls.length) throw Error("No connected request observed");
