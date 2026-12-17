@@ -300,11 +300,11 @@ export const dev: Case[] = [
       "Track whose turn it is between Red and Yellow, with an 'End turn' button and a round counter that goes up whenever it becomes Red's turn again.",
     steps: [
       { click: "end turn" },
-      { see: "yellow" },
+      { see: "^yellow$|(turn|now|up)[^\\n]*yellow|yellow[^\\n]*(turn|up)" },
       { change: "rounds?[^\\d\\n]*(\\d+)", by: 0 },
       { click: "end turn" },
       { change: "rounds?[^\\d\\n]*(\\d+)", by: 1 },
-      { see: "(turn|now|up)[^\\n]*red|red[^\\n]*(turn|up)" },
+      { see: "^red$|(turn|now|up)[^\\n]*red|red[^\\n]*(turn|up)" },
     ],
   },
   {

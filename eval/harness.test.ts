@@ -478,3 +478,33 @@ test("a round advances on return to the first player regardless of its starting 
   expect(cycle(1, 1)).toMatchObject({ behaved: true });
   expect(cycle(2, 0)).toMatchObject({ failed: "behaviour" });
 });
+
+test("a turn shown as a standalone heading must switch back after a full round", () => {
+  const result = (alternate: boolean) =>
+    score(
+      runtime,
+      find("turns-rounds"),
+      ok({
+        name: "Turn tracker",
+        state: { turn: "Red", round: 1 },
+        view: [
+          ["heading", "$turn"],
+          ["text", "Round $round"],
+          [
+            "button",
+            "End turn",
+            [
+              ["increment", "round", ["if", ["eq", "$turn", "Yellow"], 1, 0]],
+              [
+                "set",
+                "turn",
+                ["if", ["eq", "$turn", "Red"], "Yellow", alternate ? "Red" : "Yellow"],
+              ],
+            ],
+          ],
+        ],
+      }),
+    );
+  expect(result(true)).toMatchObject({ behaved: true });
+  expect(result(false)).toMatchObject({ failed: "behaviour" });
+});
