@@ -133,7 +133,7 @@ async function devServer(openai: typeof fetch) {
   await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
   const port = (http.address() as { port: number }).port;
   const post = (path: string, body: unknown) =>
-    new Promise<{ status: number; body: unknown }>((resolve, reject) => {
+    new Promise<{ status: number; body: unknown; usage?: unknown }>((resolve, reject) => {
       const host = "127.0.0.1:" + port;
       const req = send(
         `http://${host}/api/${path}`,
@@ -144,7 +144,12 @@ async function devServer(openai: typeof fetch) {
         async (res: IncomingMessage) => {
           let text = "";
           for await (const chunk of res) text += chunk;
-          resolve({ status: res.statusCode!, body: JSON.parse(text) });
+          const header = res.headers["x-forma-usage"];
+          resolve({
+            status: res.statusCode!,
+            body: JSON.parse(text),
+            usage: typeof header === "string" ? JSON.parse(header) : undefined,
+          });
         },
       );
       req.on("error", reject).end(JSON.stringify(body));
@@ -160,7 +165,11 @@ test("the browser's /api/decide returns the decision itself using the configured
   });
   try {
     const ok = await server.post("decide", { input: turn, provider: "openai" });
-    expect(ok).toEqual({ status: 200, body: clarify });
+    expect(ok).toEqual({
+      status: 200,
+      body: clarify,
+      usage: { model: "fixture-model", input: 40, output: 8 },
+    });
     expect(sent.model).toBe("fixture-api-model");
     expect(JSON.parse(sent.input[0].content)).toEqual(turn);
 
@@ -179,6 +188,7 @@ test("the browser's /api/decide reports a provider error instead of an invalid d
   try {
     expect(await server.post("decide", { input: turn, provider: "openai" })).toEqual({
       status: 502,
+      usage: { model: "fixture-model", input: 40, output: 8 },
       body: { error: "OpenAI returned an invalid reply. Try again." },
     });
   } finally {

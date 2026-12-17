@@ -77,12 +77,22 @@ export function generator(): Plugin {
             throw new ProviderError(
               "Set OPENAI_API_KEY in apps/web/.env.local and restart pnpm dev to use the separately billed API.",
             );
+          // Keep billing metadata separate from decisions, including replies that fail decoding.
+          const reportUsage = (usage: object) =>
+            res.setHeader("X-Forma-Usage", JSON.stringify(usage));
           const model = provider === "chatgpt" ? selection : apiModel;
           if (req.url === "/decide") {
-            res.end(JSON.stringify(await decideOpenAI(key, model, input)));
+            res.end(JSON.stringify(await decideOpenAI(key, model, input, undefined, reportUsage)));
             return;
           }
-          const result = await generateOpenAI(key, model, prompt, definition);
+          const result = await generateOpenAI(
+            key,
+            model,
+            prompt,
+            definition,
+            undefined,
+            reportUsage,
+          );
           res.end(JSON.stringify({ ...result, ms: Math.round(performance.now() - start) }));
         } catch (error) {
           res.writeHead(502).end(JSON.stringify({ error: providerMessage(error) }));

@@ -5,12 +5,15 @@ import { decode, directions, format } from "./structured.ts";
 
 export class ProviderError extends Error {}
 
+type ReportUsage = (usage: { model: string; input?: number; output?: number }) => void;
+
 /** Streams one stored-nothing structured response and returns its text once complete. */
 async function respond(
   apiKey: string,
   model: string,
   request: { instructions: string; content: string; format: ResponseFormatTextConfig },
   transport?: typeof fetch,
+  reportUsage?: ReportUsage,
 ) {
   const client = new OpenAI({
     apiKey,
@@ -36,6 +39,11 @@ async function respond(
       );
     if (event.type !== "response.completed") continue;
     const response = event.response;
+    reportUsage?.({
+      model: response.model,
+      input: response.usage?.input_tokens,
+      output: response.usage?.output_tokens,
+    });
     const parts = response.output.flatMap((item) => (item.type === "message" ? item.content : []));
     if (parts.some((part) => part.type === "refusal"))
       throw new ProviderError("The model declined this request. Try another description.");
@@ -55,12 +63,14 @@ export async function generateOpenAI(
   prompt: string,
   definition: unknown,
   transport?: typeof fetch,
+  reportUsage?: ReportUsage,
 ) {
   const reply = await respond(
     apiKey,
     model,
     { instructions: directions, content: JSON.stringify({ request: prompt, definition }), format },
     transport,
+    reportUsage,
   );
   try {
     return { ...reply, definition: decode(reply.raw) };
@@ -75,6 +85,7 @@ export async function decideOpenAI(
   model: string,
   input: unknown,
   transport?: typeof fetch,
+  reportUsage?: ReportUsage,
 ) {
   const reply = await respond(
     apiKey,
@@ -85,6 +96,7 @@ export async function decideOpenAI(
       format: decision.format,
     },
     transport,
+    reportUsage,
   );
   try {
     return decision.decode(reply.raw);
