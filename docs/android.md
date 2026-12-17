@@ -30,6 +30,8 @@ Voice and text use the same connected agent. Ask about a tool even when it is cl
 
 Android recognition prefers the on-device recogniser. If unavailable, Forma asks the system recogniser to prefer offline processing. That service may use the network. For disconnected use, install English recognition data and an offline text-to-speech voice for your device language. If speech output fails, check the on-screen result before repeating an action.
 
+Forma reads replies using installed offline voices in the device language. If Android initially reports none, Forma checks again after one second. If a voice fails before playback starts, Forma tries the next voice and remembers one that works for the session. Once playback starts, Forma won't replay a partial reply.
+
 ## Create and edit on the tablet
 
 Ask for something new on the tablet. If no account is connected, the assistant offers **Continue with ChatGPT** and runs the request once sign-in completes. To choose a provider or model, open **Settings** from the gear in the status bar. Set up access on the tablet even if you already connected Forma in a desktop browser. The computer can be switched off after installation.
