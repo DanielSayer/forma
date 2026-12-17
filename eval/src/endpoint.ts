@@ -37,6 +37,7 @@ export function revision(repo: string, label?: string) {
 }
 
 export type Endpoint = {
+  origin: string;
   runtime: Runtime & { parseDefinition(input: unknown): unknown };
   generate(body: Record<string, unknown>): Promise<Reply>;
   close(): Promise<void>;
@@ -72,6 +73,7 @@ export async function start(repo: string): Promise<Endpoint> {
   const index = await server.ssrLoadModule(join(runtimeDir, "index.ts"));
   const definition = await server.ssrLoadModule(join(runtimeDir, "definition.ts"));
   return {
+    origin,
     runtime: {
       ...(index as unknown as Runtime),
       parseDefinition: (definition.parseGeneratedDefinition ?? definition.parseDefinition) as (
@@ -93,6 +95,11 @@ export async function start(repo: string): Promise<Endpoint> {
         parsed = JSON.parse(text);
       } catch {
         parsed = { error: text.slice(0, 500) };
+      }
+      const header = response.headers.get("x-forma-usage");
+      if (header) {
+        const { model, input, output } = JSON.parse(header);
+        parsed = { ...parsed, model, input, output };
       }
       return { status: response.status, body: parsed, wallMs };
     },
