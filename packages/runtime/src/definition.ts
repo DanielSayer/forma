@@ -194,7 +194,16 @@ function parse(input: unknown, generated: boolean): Definition {
       const [kind, k, arg, ...rest] = tuple(action);
       check(!rest.length, "Invalid action arguments");
       if (kind === "clear") {
-        check(arg === undefined && Array.isArray(field(k)), "Clear needs a list and no value");
+        const target = field(k);
+        check(arg === undefined, "Clear takes no value");
+        if (generated && typeof target === "string") {
+          // Use the existing text reset so conversational controls retain their safety checks.
+          const reset = tuple(action);
+          reset[0] = "set";
+          reset[2] = "";
+          continue;
+        }
+        check(Array.isArray(target), "Clear needs a list");
         continue;
       }
       if (recordActions.includes(kind)) {

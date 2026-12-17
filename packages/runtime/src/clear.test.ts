@@ -69,7 +69,7 @@ test("clearing records removes every row and later inserts still work", () => {
 });
 
 test.each([
-  ["a scalar field", { ...packing, view: [["button", "x", [["clear", "draft"]]]] }],
+  ["a numeric field", { ...packing, state: { n: 1 }, view: [["button", "x", [["clear", "n"]]]] }],
   ["a value", { ...packing, view: [["button", "x", [["clear", "items", ""]]]] }],
 ])("rejects clearing with %s", (_, definition) => {
   expect(() => parseGeneratedDefinition(definition)).toThrow();
@@ -84,4 +84,24 @@ test("generated output cannot set a list to text, while saved apps still open", 
   expect(render(openApp(parseDefinition(broken)))[0]).toMatchObject<Partial<Control>>({
     label: "Clear list",
   });
+});
+
+test("clear after recording text empties only the draft and keeps the new row through reload", () => {
+  const definition = parseGeneratedDefinition({
+    ...packing,
+    view: [
+      [
+        "button",
+        "Add",
+        [
+          ["append", "items", "$draft"],
+          ["clear", "draft"],
+        ],
+      ],
+      ...packing.view,
+    ],
+  });
+  const app = reload(press(openApp(definition, { items: ["Tea"], draft: "Milk" }), "Add"));
+  expect(app.state).toEqual({ items: ["Tea", "Milk"], draft: "" });
+  expect(render(app).map((c) => c.label)).toContain("Milk");
 });
