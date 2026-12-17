@@ -55,7 +55,7 @@ final class AndroidRecognizers implements Recognizer.Factory {
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.getPackageName());
     }
@@ -93,13 +93,19 @@ final class AndroidRecognizers implements Recognizer.Factory {
         public void onBeginningOfSpeech() {}
 
         @Override
-        public void onRmsChanged(float rmsdB) {}
+        public void onRmsChanged(float rmsdB) {
+            listener.level(Math.max(0, Math.min(5, Math.round(rmsdB / 2))));
+        }
 
         @Override
         public void onBufferReceived(byte[] buffer) {}
 
         @Override
-        public void onPartialResults(Bundle partialResults) {}
+        public void onPartialResults(Bundle partialResults) {
+            if (partialResults == null) return;
+            ArrayList<String> texts = partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+            if (texts != null && !texts.isEmpty()) listener.partial(texts.get(0));
+        }
 
         @Override
         public void onEvent(int eventType, Bundle params) {}

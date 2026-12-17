@@ -2,15 +2,12 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor
 import { useLayoutEffect, useRef, useState } from "react";
 import { failure } from "./nativeAI";
 
-type Phase = "listening" | "processing";
+type Progress = { state: keyof typeof labels; text?: string; level?: number };
 const plugin = registerPlugin<{
   listen(): Promise<{ text: string }>;
   cancel(): Promise<void>;
   speak(options: { text: string }): Promise<void>;
-  addListener(
-    event: "state",
-    callback: (event: { state: Phase }) => void,
-  ): Promise<PluginListenerHandle>;
+  addListener(event: "state", callback: (event: Progress) => void): Promise<PluginListenerHandle>;
 }>("FormaVoice");
 
 const available = Capacitor.isPluginAvailable("FormaVoice");
@@ -21,7 +18,8 @@ const labels = {
 };
 
 export function useVoice(scope: string | null, respond: (text: string) => void) {
-  const [phase, setPhase] = useState<keyof typeof labels>();
+  const [progress, setProgress] = useState<Progress>();
+  const phase = progress?.state;
   const [error, setError] = useState("");
   const current = useRef(respond);
   const turn = useRef(0);
@@ -33,7 +31,7 @@ export function useVoice(scope: string | null, respond: (text: string) => void) 
 
   function cancel() {
     turn.current++;
-    setPhase(undefined);
+    setProgress(undefined);
     setError("");
     if (available) void plugin.cancel().catch(() => {});
   }
@@ -49,8 +47,8 @@ export function useVoice(scope: string | null, respond: (text: string) => void) 
 
   useLayoutEffect(() => {
     if (!available) return;
-    const listener = plugin.addListener("state", ({ state }) => {
-      setPhase((active) => active && state);
+    const listener = plugin.addListener("state", (event) => {
+      setProgress((active) => active && { ...active, ...event });
     });
     function hide() {
       if (document.hidden) cancel();
@@ -80,18 +78,27 @@ export function useVoice(scope: string | null, respond: (text: string) => void) 
   async function start() {
     const id = ++turn.current;
     setError("");
-    setPhase("starting");
+    setProgress({ state: "starting" });
     try {
       const { text } = await plugin.listen();
       if (id !== turn.current) return;
-      setPhase(undefined);
+      setProgress(undefined);
       current.current(text);
     } catch (e) {
       if (id !== turn.current) return;
-      setPhase(undefined);
+      setProgress(undefined);
       setError(failure(e, "Voice unavailable. Try again."));
     }
   }
 
-  return { available, status: phase && labels[phase], error, start, cancel, speak };
+  return {
+    available,
+    preview: progress?.text,
+    level: phase === "listening" ? progress?.level : undefined,
+    status: phase && labels[phase],
+    error,
+    start,
+    cancel,
+    speak,
+  };
 }

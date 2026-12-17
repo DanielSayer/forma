@@ -28,6 +28,8 @@ Tap the microphone at the top of Home or an open app. Allow microphone access th
 
 Voice and text use the same connected agent. Ask about a tool even when it is closed or another window is focused. You can log events, ask questions, create a separate app or pin one to Home. A spoken request to change an existing definition shows an **Update app** button for confirmation. A misheard action can still change a live value.
 
+While listening, Forma shows the microphone level and provisional words when the recogniser supplies them. Only final words submit a request.
+
 Android recognition prefers the on-device recogniser. If unavailable, Forma asks the system recogniser to prefer offline processing. That service may use the network. For disconnected use, install English recognition data and an offline text-to-speech voice for your device language. If speech output fails, check the on-screen result before repeating an action.
 
 Forma reads replies using installed offline voices in the device language. If Android initially reports none, Forma checks again after one second. If a voice fails before playback starts, Forma tries the next voice and remembers one that works for the session. Once playback starts, Forma won't replay a partial reply.

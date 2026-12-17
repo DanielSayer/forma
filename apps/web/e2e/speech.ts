@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 interface Speech {
   finish(text: string): void;
   fail(message: string): void;
+  progress(text: string, level: number): void;
   processing(): void;
   spoken: string[];
   outputError?: string;
@@ -14,11 +15,14 @@ declare global {
 
 export async function mockSpeech(page: Page) {
   await page.addInitScript(() => {
-    let emit: (event: { state: string }) => void;
+    let emit: (event: { state: string; text?: string; level?: number }) => void;
     window.speech = {
       spoken: [],
       finish() {},
       fail() {},
+      progress(text, level) {
+        emit({ state: "listening", text, level });
+      },
       processing() {
         emit({ state: "processing" });
       },

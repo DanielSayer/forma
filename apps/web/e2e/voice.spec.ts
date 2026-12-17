@@ -70,6 +70,25 @@ test.beforeEach(async ({ page }) => {
   await page.context().setOffline(true);
 });
 
+test("previews speech and input level but only acts on the final words", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await start(page).click();
+  await page.evaluate(() => window.speech.progress("", 2));
+  const meter = page.getByRole("meter", { name: "Microphone level" });
+  await expect(meter).toHaveAttribute("aria-valuenow", "2");
+  await page.evaluate(() => window.speech.progress("Give Sarah five points", 5));
+  await expect(meter).toHaveAttribute("aria-valuenow", "5");
+  await expect(page.getByText("Give Sarah five points")).toBeVisible();
+  await page.evaluate(() => window.speech.progress("Give Sarah one", 1));
+  await expect(page.getByText("Give Sarah five points")).toHaveCount(0);
+  await page.evaluate(() => window.speech.processing());
+  await expect(page.getByText("Give Sarah one")).toBeVisible();
+  await expect(meter).toHaveCount(0);
+  await page.evaluate(() => window.speech.finish("Give Sarah one point"));
+  await expect(page.getByText("Sarah: 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Give Sarah one")).toHaveCount(0);
+});
+
 test("offline voice uses the latest touch score, remembers the group and persists only scores", async ({
   page,
 }) => {

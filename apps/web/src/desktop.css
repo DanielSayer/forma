@@ -176,6 +176,25 @@
   display: grid;
   gap: 8px;
 }
+.voice-status,
+.voice-meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.voice-meter {
+  gap: 3px;
+  align-items: end;
+}
+.voice-meter span {
+  width: 4px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.16;
+}
+.voice-meter span[data-active="true"] {
+  opacity: 1;
+}
 .bubble {
   display: flex;
   align-items: flex-start;

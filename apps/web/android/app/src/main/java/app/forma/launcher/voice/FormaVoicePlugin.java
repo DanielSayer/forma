@@ -27,7 +27,7 @@ public class FormaVoicePlugin extends Plugin {
         voice = new Voice(
             new AndroidRecognizers(getContext()),
             new AndroidSpeaker(getContext(), main),
-            state -> notifyListeners("state", new JSObject().put("state", state))
+            (state, text, level) -> notifyListeners("state", new JSObject().put("state", state).put("text", text).put("level", level))
         );
     }
 

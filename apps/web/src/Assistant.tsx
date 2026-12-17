@@ -83,7 +83,28 @@ export function Assistant({
       <div className="assistant-replies">
         {voice.status && (
           <Bubble>
-            <p role="status">{voice.status}</p>
+            <div className="voice-status">
+              <p role="status">{voice.status}</p>
+              {voice.level !== undefined && (
+                <span
+                  className="voice-meter"
+                  role="meter"
+                  aria-label="Microphone level"
+                  aria-valuemin={0}
+                  aria-valuemax={5}
+                  aria-valuenow={voice.level}
+                >
+                  {[1, 2, 3, 4, 5].map((step) => (
+                    <span
+                      key={step}
+                      data-active={step <= (voice.level ?? 0)}
+                      style={{ height: 3 + step * 3 }}
+                    />
+                  ))}
+                </span>
+              )}
+            </div>
+            {voice.preview && <p>{voice.preview}</p>}
           </Bubble>
         )}
         {voice.error && (

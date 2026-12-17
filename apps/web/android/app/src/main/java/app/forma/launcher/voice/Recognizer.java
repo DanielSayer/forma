@@ -26,6 +26,10 @@ interface Recognizer {
     interface Listener {
         void ready();
 
+        void partial(String text);
+
+        void level(int level);
+
         void end();
 
         void results(List<String> texts);

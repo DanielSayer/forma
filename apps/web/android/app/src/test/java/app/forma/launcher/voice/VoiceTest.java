@@ -16,7 +16,28 @@ public class VoiceTest {
     private final FakeRecognizers recognizers = new FakeRecognizers();
     private final FakeSpeaker speaker = new FakeSpeaker();
     private final List<String> states = new ArrayList<>();
-    private final Voice voice = new Voice(recognizers, speaker, states::add);
+    private final List<String> previews = new ArrayList<>();
+    private final Voice voice = new Voice(recognizers, speaker, (state, text, level) -> {
+        states.add(state);
+        previews.add(text + ":" + level);
+    });
+
+    @Test
+    public void previewsAreReplacedAndStopAtEndOrCancellation() {
+        Outcome<String> heard = new Outcome<>();
+        voice.listen(heard);
+        Recognizer.Listener mic = recognizers.latest().listener;
+        mic.level(3);
+        mic.partial(" Give Sarah ");
+        mic.partial("Give Sarah five");
+        mic.end();
+        mic.level(2);
+        mic.partial("late");
+        assertTrue(heard.pending());
+        voice.cancel();
+        mic.partial("cancelled");
+        assertEquals(Arrays.asList(":3", "Give Sarah:3", "Give Sarah five:3", "Give Sarah five:0"), previews);
+    }
 
     @Test
     public void listeningReportsStatesAndResolvesOnlyTheFinalTranscript() {

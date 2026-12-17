@@ -10,7 +10,7 @@ import java.util.List;
 public final class Voice {
 
     public interface Events {
-        void state(String state);
+        void state(String state, String text, int level);
     }
 
     public interface Callback<T> {
@@ -84,6 +84,9 @@ public final class Voice {
         final Callback<String> callback;
         Recognizer recognizer;
         boolean heardSpeech;
+        boolean processing;
+        String preview = "";
+        int level;
 
         Attempt(List<Recognizer.Mode> modes, int index, Callback<String> callback) {
             this.modes = modes;
@@ -93,14 +96,30 @@ public final class Voice {
 
         @Override
         public void ready() {
-            if (listening == this) events.state("listening");
+            if (listening == this && !processing) events.state("listening", preview, level);
+        }
+
+        @Override
+        public void partial(String text) {
+            if (listening != this || processing || text == null || text.trim().isEmpty()) return;
+            heardSpeech = true;
+            preview = text.trim();
+            ready();
+        }
+
+        @Override
+        public void level(int value) {
+            if (level == value) return;
+            level = value;
+            ready();
         }
 
         @Override
         public void end() {
             if (listening != this) return;
             heardSpeech = true;
-            events.state("processing");
+            processing = true;
+            events.state("processing", preview, 0);
         }
 
         @Override
