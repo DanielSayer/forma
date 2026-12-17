@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { openApp, parseGeneratedDefinition, render, run, type App } from "./index";
+import {
+  openApp,
+  parseDefinition,
+  parseGeneratedDefinition,
+  render,
+  run,
+  type App,
+  type Control,
+} from "./index";
 
 const packing = {
   name: "Packing list",
@@ -65,4 +73,15 @@ test.each([
   ["a value", { ...packing, view: [["button", "x", [["clear", "items", ""]]]] }],
 ])("rejects clearing with %s", (_, definition) => {
   expect(() => parseGeneratedDefinition(definition)).toThrow();
+});
+
+test("generated output cannot set a list to text, while saved apps still open", () => {
+  const broken = { ...packing, view: [["button", "Clear list", [["set", "items", ""]]]] };
+  expect(() => parseGeneratedDefinition(broken)).toThrow("Use clear to empty items");
+  expect(() =>
+    parseGeneratedDefinition({ ...packing, view: [["button", "x", [["set", "draft", 1]]]] }),
+  ).toThrow("Expected a string for draft");
+  expect(render(openApp(parseDefinition(broken)))[0]).toMatchObject<Partial<Control>>({
+    label: "Clear list",
+  });
 });

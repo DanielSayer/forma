@@ -214,6 +214,11 @@ function parse(input: unknown, generated: boolean): Definition {
           (["append", "remove"].includes(kind) && Array.isArray(initial)),
         "Invalid action: " + kind,
       );
+      if (generated && kind === "set" && !Array.isArray(arg) && !isReference(arg)) {
+        // A literal of another type would fail when pressed, after the app was installed.
+        check(!Array.isArray(initial), "Use clear to empty " + k + " or append to add an item");
+        check(typeof arg === typeof initial, `Expected a ${typeof initial} for ${k}`);
+      }
       if (arg !== undefined) expression(arg, repeat);
     }
   }
