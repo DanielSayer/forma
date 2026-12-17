@@ -272,3 +272,57 @@ test.skipIf(Boolean(process.env.FORMA_EVAL_RUNTIME))(
     ).toBe(false);
   },
 );
+
+describe("rendered group selection", () => {
+  test("repeated buttons belong to the section under each heading", () => {
+    const section = (name: string) => [
+      ["heading", name],
+      ["text", "$" + name],
+      [
+        "row",
+        [
+          ["button", "+1", [["increment", name, 1]]],
+          ["button", "-1", [["decrement", name, 1]]],
+        ],
+      ],
+    ];
+    const reply = ok({
+      name: "Teams",
+      state: { Coral: 0, Blue: 0 },
+      view: [["stack", [...section("Coral"), ...section("Blue")]]],
+    });
+    expect(score(runtime, find("two-teams"), reply)).toMatchObject({ behaved: true });
+  });
+
+  test("a labelled value takes precedence over a row of buttons or another player's value", () => {
+    const check: Case = {
+      id: "values",
+      category: "score",
+      prompt: "Show the two totals",
+      steps: [{ see: "95", in: "Sarah" }],
+    };
+    const reply = (points: number) =>
+      ok({
+        name: "Scores",
+        state: { points },
+        view: [
+          [
+            "stack",
+            [
+              ["text", "Sarah: $points"],
+              ["text", "Mike: 95"],
+              [
+                "row",
+                [
+                  ["button", "Sarah +1", [["increment", "points", 1]]],
+                  ["button", "Sarah +5", [["increment", "points", 5]]],
+                ],
+              ],
+            ],
+          ],
+        ],
+      });
+    expect(score(runtime, check, reply(95))).toMatchObject({ behaved: true });
+    expect(score(runtime, check, reply(0))).toMatchObject({ failed: "behaviour" });
+  });
+});

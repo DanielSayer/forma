@@ -49,6 +49,20 @@ export function screen(app: App, controls: Control[]): string {
   return [app.definition.name, ...controls.map((c) => describe(app, c))].join("\n");
 }
 
+// Adjacent headings can divide a single stack into independent sets of controls.
+function areas(controls: Control[]): Control[] {
+  const containers = flatten(controls).filter((c) => c.children);
+  const sections: Control[] = [];
+  for (const siblings of [controls, ...containers.map((c) => c.children!)]) {
+    const starts = siblings.flatMap((c, i) => (c.kind === "heading" ? [i] : []));
+    if (starts.length < 2) continue;
+    starts.forEach((start, i) => {
+      sections.push({ kind: "stack", children: siblings.slice(start, starts[i + 1]) });
+    });
+  }
+  return [...sections, ...containers];
+}
+
 // Picks matching targets from the smallest container whose text matches `within`.
 function locate(
   app: App,
@@ -58,7 +72,7 @@ function locate(
 ): Control[] {
   if (!within) return flatten(controls).filter(match);
   const area = pattern(within);
-  const groups = flatten(controls)
+  const groups = areas(controls)
     .filter((c) => c.children && area.test(describe(app, c)))
     .map((c) => flatten(c.children!).filter(match))
     .filter((found) => found.length)
@@ -68,7 +82,11 @@ function locate(
 
 function region(app: App, controls: Control[], within: string): string | undefined {
   const area = pattern(within);
-  const [smallest] = flatten(controls)
+  const labelled = flatten(controls).filter(
+    (c) => c.kind === "text" && area.test(c.label ?? "") && /\d/.test(c.label ?? ""),
+  );
+  if (labelled.length === 1) return labelled[0].label;
+  const [smallest] = areas(controls)
     .filter((c) => c.children && flatten(c.children).length >= 2 && area.test(describe(app, c)))
     .sort((a, b) => flatten(a.children!).length - flatten(b.children!).length);
   return smallest && describe(app, smallest);
