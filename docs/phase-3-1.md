@@ -12,7 +12,7 @@ Windows, Ryzen 7 5800X3D, Node 26.7.0, OpenAI API `gpt-6-luna`. One attempt per 
 | --- | ---: | ---: | ---: |
 | Supported creations | 38/47 | 3.78 s | 7.32 s |
 | Supported edits | 12/17 | 2.68 s | 9.96 s |
-| All supported cases | 50/64 | 3.30 s | 7.32 s |
+| All supported cases | 50/64 | 3.32 s | 7.32 s |
 | Capability gaps, reported separately | 1/4 | 4.1 s | 8.2 s |
 
 61/64 passed structural and runtime validation. Three failed structure and eleven installed but failed the requested behaviour. Both structure (95.3%) and behaviour (78.1%) fell below the [targets](phase-1.md) of 98% and 90%. Development cases passed 32/44 and held-out cases passed 18/20. Samples differ in difficulty and are too small to infer a general success rate. Timings end at the HTTP response, before rendering.

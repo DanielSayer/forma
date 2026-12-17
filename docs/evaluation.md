@@ -132,9 +132,11 @@ The tests verify that every seed installs and passes its own preservation checks
 
 ## Baseline
 
+See the [Phase 3.1 OpenAI API baseline](phase-3-1.md) for generation and rendered conversations. Use the archived aggregate summary for comparisons. Raw generation outputs stay local.
+
 See [Phase 1 measurements](phase-1.md) for the verified sample. A live run started during development measured `47f3d15` instead of 74404b1 because other commits landed while it was running. It was stopped and its outputs deleted. The replacement run used a clean checkout at 74404b1.
 
-The archived results used a local model. Record the provider, model and conditions for each new baseline before comparing latency.
+The Phase 1 results used a local model. Record the provider, model and conditions for each new baseline before comparing latency.
 
 ## Known gaps
 
