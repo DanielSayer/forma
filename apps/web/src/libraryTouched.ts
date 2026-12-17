@@ -17,9 +17,11 @@ function changedFields(before: Entry, after: Entry): string[] {
  * same version count; edits, undo and rollback bump the version and change values themselves.
  */
 export function noteTouched(current: Library, next: Library): Library {
+  const existing = new Map(current.entries.map((entry) => [entry.id, entry]));
   const entries = next.entries.map((entry) => {
-    const before = current.entries.find((e) => e.id === entry.id);
-    if (!before || !entry.touched || before.version !== entry.version) return entry;
+    const before = existing.get(entry.id);
+    if (!before || before.app === entry.app || !entry.touched || before.version !== entry.version)
+      return entry;
     const added = changedFields(before, entry).filter((key) => !entry.touched!.includes(key));
     return added.length ? { ...entry, touched: [...entry.touched, ...added] } : entry;
   });

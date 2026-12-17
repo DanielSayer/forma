@@ -71,7 +71,7 @@ test("a value set after an edit survives undo", () => {
 });
 
 test("apps saved before fields were tracked keep every value on edit", () => {
-  const lib = started();
+  started();
   const saved = JSON.parse(localStorage.getItem(libraryKey)!);
   delete saved.entries[0].touched;
   localStorage.setItem(libraryKey, JSON.stringify(saved));
