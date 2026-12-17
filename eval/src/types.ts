@@ -9,7 +9,8 @@ export type Step =
   | { click: string; in?: string; nth?: number; times?: number; ifVisible?: boolean }
   | { type: string; text: string; in?: string }
   | { toggle: string; in?: string; nth?: number }
-  | { see: string; in?: string }
+  | { see: string; in?: string; orHighlight?: string }
+  | { change: string; by: number }
   | { notSee: string }
   | { count: string; kind?: string; n: number };
 

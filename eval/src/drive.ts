@@ -117,7 +117,20 @@ export function drive(rt: Runtime, start: App, steps: Step[]): Outcome {
       }
       return;
     }
+    if ("change" in step) {
+      const number = pattern(step.change);
+      const before = Number(number.exec(screen(start, rt.render(start)))?.[1]);
+      const after = Number(number.exec(screen(app, controls))?.[1]);
+      return after - before === step.by
+        ? undefined
+        : `Expected /${step.change}/ to change by ${step.by}, got ${before} to ${after}`;
+    }
     if ("see" in step) {
+      if (step.orHighlight) {
+        const highlights = flatten(controls).filter((c) => c.kind === "tone");
+        if (highlights.length === 1 && pattern(step.orHighlight).test(describe(app, highlights[0])))
+          return;
+      }
       const text = step.in ? region(app, controls, step.in) : screen(app, controls);
       if (text === undefined) return `No area /${step.in}/`;
       return pattern(step.see).test(text) ? undefined : `Expected /${step.see}/ in:\n${text}`;

@@ -423,3 +423,57 @@ test("an order log counts duplicate lines and clears every entry", () => {
     failed: "behaviour",
   });
 });
+
+test("a highlight follows the new leader and cannot remain on the same player", () => {
+  const result = (fixed: boolean) =>
+    score(
+      runtime,
+      find("board-scores-negative"),
+      ok({
+        name: "Game",
+        state: { ann: 0, raj: 0 },
+        view: ["ann", "raj"].map((person) => [
+          "tone",
+          fixed ? person === "raj" : ["gt", "$" + person, person === "raj" ? "$ann" : "$raj"],
+          [
+            [
+              "row",
+              [
+                ["text", person + ": $" + person],
+                ...[10, 5, 1].map((n) => ["button", "+" + n, [["increment", person, n]]]),
+              ],
+            ],
+          ],
+        ]),
+      }),
+    );
+  expect(result(false)).toMatchObject({ behaved: true });
+  expect(result(true)).toMatchObject({ failed: "behaviour" });
+});
+
+test("a round advances on return to the first player regardless of its starting number", () => {
+  const cycle = (round: number, amount: number) =>
+    score(
+      runtime,
+      find("turns-rounds"),
+      ok({
+        name: "Turns",
+        state: { round, red: true },
+        view: [
+          ["text", ["if", "$red", "Red's turn", "Yellow's turn"]],
+          ["text", "Round: $round"],
+          [
+            "button",
+            "End turn",
+            [
+              ["toggle", "red"],
+              ["increment", "round", ["if", "$red", amount, 0]],
+            ],
+          ],
+        ],
+      }),
+    );
+  expect(cycle(0, 1)).toMatchObject({ behaved: true });
+  expect(cycle(1, 1)).toMatchObject({ behaved: true });
+  expect(cycle(2, 0)).toMatchObject({ failed: "behaviour" });
+});
