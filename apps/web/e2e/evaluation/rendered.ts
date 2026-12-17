@@ -40,7 +40,7 @@ type Kind = "plus" | "checkbox";
  * Index into `selector` matches within `root` of the control for `label`: one whose own name
  * mentions it, else the nearest following the label's text, as rows and flat stacks both read.
  */
-function controlIndex(root: Element, [label, selector, kind]: [string, string, Kind]) {
+function controlIndex(root: Element, [label, selector, kind]: readonly [string, string, Kind]) {
   const named = new RegExp(`\\b${label}\\b`, "i");
   const plus = /\+|\badd\b|\bpoint|\bscore/i;
   const minus = /-|−|minus|remove|subtract|undo|reset/i;
