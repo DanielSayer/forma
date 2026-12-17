@@ -4,9 +4,10 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { suite } from "./cases/index.ts";
 import { revision, start } from "./src/endpoint.ts";
-import { table, write } from "./src/report.ts";
-import { score } from "./src/score.ts";
-import type { Attempt, Split } from "./src/types.ts";
+import { checkLimit, parseOptions, plannedRequests, preflight } from "./src/plan.ts";
+import { write, type Meta } from "./src/report.ts";
+import { trials } from "./src/trials.ts";
+import type { Split } from "./src/types.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { values: args } = parseArgs({
@@ -20,6 +21,10 @@ const { values: args } = parseArgs({
     model: { type: "string" },
     commit: { type: "string" },
     "expect-commit": { type: "string" },
+    "max-requests": { type: "string" },
+    "input-usd-per-mtok": { type: "string" },
+    "output-usd-per-mtok": { type: "string" },
+    "dry-run": { type: "boolean", default: false },
     "allow-paid": { type: "boolean", default: false },
     "allow-dirty": { type: "boolean", default: false },
     repo: { type: "string", default: resolve(here, "..") },
@@ -27,17 +32,14 @@ const { values: args } = parseArgs({
   },
 });
 
-if (!["0", "1"].includes(args.retries)) throw Error("Choose zero or one retry");
-if (!Number.isSafeInteger(Number(args.repeats)) || Number(args.repeats) < 1)
-  throw Error("Expected a positive repeat count");
-const provider = args.provider;
-if (provider !== "openai" && provider !== "chatgpt") throw Error("Unknown provider");
+const { repeats, retries, provider, maxRequests, rates } = parseOptions(args);
+const dryRun = args["dry-run"];
 // The API key path is billed per token and plan calls consume usage limits.
-if (!args["allow-paid"])
+if (!args["allow-paid"] && !dryRun)
   throw Error(`--provider ${provider} can incur cost or use plan limits. Pass --allow-paid.`);
 // Session handles stay out of argv, where process listings and shell history expose them.
 const session = provider === "chatgpt" ? process.env.FORMA_EVAL_SESSION : undefined;
-if (provider === "chatgpt" && (!session || !args.model))
+if (provider === "chatgpt" && !dryRun && (!session || !args.model))
   throw Error("--provider chatgpt needs FORMA_EVAL_SESSION set and --model.");
 
 const ids = args.cases?.split(",");
@@ -46,6 +48,11 @@ const selected = suite
   .filter(({ test }) => !ids || ids.includes(test.id))
   .slice(0, args.limit ? Number(args.limit) : undefined);
 if (!selected.length) throw Error("No cases selected");
+
+const planned = plannedRequests(selected.length, repeats, retries);
+console.log(preflight(planned, selected.length, repeats, retries));
+if (dryRun) process.exit(0);
+checkLimit(planned, maxRequests);
 
 const repo = resolve(args.repo);
 const source = revision(repo, args.commit);
@@ -63,11 +70,10 @@ const log = join(out, "attempts.jsonl");
 writeFileSync(log, "", { flag: "wx" });
 
 const endpoint = await start(repo);
-const { runtime } = endpoint;
 const request = (prompt: string, definition?: unknown) =>
   endpoint.generate({ prompt, definition, provider, session, model: args.model });
 
-const meta = {
+const meta: Meta = {
   runId,
   startedAt: new Date().toISOString(),
   provider,
@@ -75,59 +81,38 @@ const meta = {
   ...source,
   split: args.split,
   cases: selected.map(({ test }) => test.id),
-  repeats: Number(args.repeats),
-  retries: Number(args.retries),
+  repeats,
+  retries,
+  maxRequests: maxRequests!,
+  rates,
   node: process.version,
 };
-writeFileSync(join(out, "meta.json"), JSON.stringify(meta, null, 2));
-console.log(`Run ${runId}: ${selected.length} cases × ${meta.repeats} → ${out}`);
+const saveMeta = () => writeFileSync(join(out, "meta.json"), JSON.stringify(meta, null, 2));
+saveMeta();
+console.log(`Run ${runId}: ${selected.length} cases × ${repeats} → ${out}`);
 
-const attempts: Attempt[] = [];
-for (let repeat = 0; repeat < meta.repeats; repeat++) {
-  for (const { split, test } of selected) {
-    // Sends the compiled definition, exactly as the browser sends app.definition.
-    const definition =
-      test.seed && runtime.openApp(test.seed.definition, test.seed.state).definition;
-    for (let attempt = 1; attempt <= meta.retries + 1; attempt++) {
-      const reply = await request(test.prompt, definition);
-      const result = score(runtime, test, reply);
-      const record: Attempt = {
-        ...result,
-        run: runId,
-        case: test.id,
-        split,
-        category: test.category,
-        edit: Boolean(test.seed),
-        gap: Boolean(test.gap),
-        repeat,
-        attempt,
-        provider,
-        model: reply.body.model,
-        status: reply.status,
-        input: reply.body.input,
-        output: reply.body.output,
-        serverMs: reply.body.ms,
-        wallMs: reply.wallMs,
-        raw: reply.body.raw,
-        // OpenAI paths decode server-side, so their raw text alone cannot be rescored.
-        decoded: reply.body.definition,
-      };
-      if (record.model && meta.model !== record.model) {
-        meta.model = record.model;
-        writeFileSync(join(out, "meta.json"), JSON.stringify(meta, null, 2));
-      }
-      attempts.push(record);
-      appendFileSync(log, JSON.stringify(record) + "\n");
-      const verdict = result.failed ? `${result.failed}: ${result.reason?.split("\n")[0]}` : "pass";
-      if (split === "dev")
-        console.log(
-          `${test.id} r${repeat} a${attempt} ${reply.wallMs}ms ${record.output ?? "?"}tok ${verdict}`,
-        );
-      // Retry only failures detected before the app would be installed.
-      if (result.valid) break;
-    }
+const plan = { runId, provider, selected, repeats, retries, maxRequests: maxRequests! };
+const result = await trials(plan, endpoint.runtime, request, (record) => {
+  if (record.model && meta.model !== record.model) {
+    meta.model = record.model;
+    saveMeta();
   }
-}
-await endpoint.close();
+  appendFileSync(log, JSON.stringify(record) + "\n");
+  const verdict = record.failed ? `${record.failed}: ${record.reason?.split("\n")[0]}` : "pass";
+  if (record.split === "dev")
+    console.log(
+      `${record.case} r${record.repeat} a${record.attempt} ${record.wallMs}ms ${record.output ?? "?"}tok ${verdict}`,
+    );
+}).finally(() => endpoint.close());
 
-console.log("\n" + table(write(out, meta, attempts)));
+if (result.abort) {
+  meta.abort = result.abort;
+  saveMeta();
+}
+console.log("\n" + write(out, meta, result.attempts));
+if (result.abort) {
+  console.error(
+    `Aborted (${result.abort.kind}): ${result.abort.reason}. Partial results in ${out}`,
+  );
+  process.exitCode = 1;
+}
