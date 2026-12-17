@@ -52,10 +52,9 @@ async function scoreTwoPlayers(page: Page, turn: Turn) {
     await expectMentions(win, "Sarah");
     await expectMentions(win, "Josh");
     await scores(page, 0, 0);
+    await (await plusFor(win, "Sarah")).click();
+    await scores(page, 1, 0);
   });
-
-  await (await plusFor(win, "Sarah")).click();
-  await scores(page, 1, 0);
 
   await turn("action", say.action, async () => {
     await scores(page, 6, 0);
@@ -71,23 +70,35 @@ async function scoreTwoPlayers(page: Page, turn: Turn) {
   before = await saved(page);
   await turn("ambiguous", say.ambiguous, async () => {
     await expectNothingChanged(page, before);
+    await expect(reply(page)).toContainText(/which|who|whose|player|Sarah|Josh/i);
     await scores(page, 6, 0);
   });
 
   await turn("edit", say.edit, async () => {
     await expect(win.getByRole("button", { name: "Undo edit" })).toBeVisible();
     await scores(page, 6, 0);
+    await page.reload();
+    await expectOneWindow(page);
+    await scores(page, 6, 0);
+    const josh = await plusFor(win, "Josh");
+    for (let i = 0; i < 19; i++) await josh.click();
+    const sarah = await plusFor(win, "Sarah");
+    for (let i = 6; i < 20; i++) await sarah.click();
+    await scores(page, 20, 19);
+    await sarah.click();
+    await scores(page, 21, 19);
+    await expect(win.locator(".contents-area")).toContainText(
+      /Sarah.{0,20}\b(?:wins?|winner|victory|won)\b|\b(?:winner|victory)\b.{0,20}Sarah/i,
+    );
   });
-  await page.reload();
-  await expectOneWindow(page);
-  await scores(page, 6, 0);
-  await (await plusFor(win, "Josh")).click();
-  await scores(page, 6, 1);
 
   before = await saved(page);
   await turn("unsupported", say.unsupported, async () => {
+    await expect(reply(page)).toContainText(
+      /can['\u2019]?t|cannot|unable|don't|do not|not (?:able|available|supported)|no access|couldn['\u2019]?t/i,
+    );
     await expectNothingChanged(page, before);
-    await scores(page, 6, 1);
+    await scores(page, 21, 19);
   });
 }
 
@@ -106,10 +117,9 @@ async function beachPackingList(page: Page, turn: Turn) {
   await turn("create", say.create, async () => {
     await expectOneWindow(page);
     await packed(page, { towel: false, sunscreen: false, hat: false });
+    await (await checkboxFor(win, "towel")).check();
+    await packed(page, { towel: true, sunscreen: false, hat: false });
   });
-
-  await (await checkboxFor(win, "towel")).check();
-  await packed(page, { towel: true, sunscreen: false, hat: false });
 
   await turn("action", say.action, async () => {
     await packed(page, { towel: true, sunscreen: true, hat: false });
@@ -127,16 +137,20 @@ async function beachPackingList(page: Page, turn: Turn) {
   await turn("edit", say.edit, async () => {
     await expect(win.getByRole("button", { name: "Undo edit" })).toBeVisible();
     await packed(page, { towel: true, sunscreen: true, hat: false });
-    await expectNumber(win, 2);
+    const content = win.locator(".contents-area");
+    await expectNumber(content, 2);
+    await page.reload();
+    await expectOneWindow(page);
+    await packed(page, { towel: true, sunscreen: true, hat: false });
+    await (await checkboxFor(win, "hat")).check();
+    await expectNumber(content, 3);
   });
-  await page.reload();
-  await expectOneWindow(page);
-  await packed(page, { towel: true, sunscreen: true, hat: false });
-  await (await checkboxFor(win, "hat")).check();
-  await expectNumber(win, 3);
 
   before = await saved(page);
   await turn("unsupported", say.unsupported, async () => {
+    await expect(reply(page)).toContainText(
+      /can['\u2019]?t|cannot|unable|don't|do not|not (?:able|available|supported)|no access|couldn['\u2019]?t/i,
+    );
     await expectNothingChanged(page, before);
     await packed(page, { towel: true, sunscreen: true, hat: true });
   });
