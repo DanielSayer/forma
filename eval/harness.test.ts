@@ -326,3 +326,75 @@ describe("rendered group selection", () => {
     expect(score(runtime, check, reply(0))).toMatchObject({ failed: "behaviour" });
   });
 });
+
+describe("interactions with changing controls", () => {
+  test("a repeated tap follows the replacement button at each turn", () => {
+    const trial: Case = {
+      id: "cycle",
+      category: "rotation",
+      prompt: "Advance twice",
+      steps: [{ click: "next", times: 2 }, { see: "Finished" }],
+    };
+    const result = score(
+      runtime,
+      trial,
+      ok({
+        name: "Cycle",
+        state: { next: false, done: false },
+        view: [
+          ["when", ["not", "$next"], [["button", "Next", [["set", "next", true]]]]],
+          ["when", "$next", [["button", "Next", [["set", "done", true]]]]],
+          ["when", "$done", [["text", "Finished"]]],
+        ],
+      }),
+    );
+    expect(result).toMatchObject({ behaved: true });
+  });
+
+  test("a hidden undo protects zero, but an available undo must not go negative", () => {
+    const edit = (guard: boolean) => {
+      const undo = ["button", "Undo", [["decrement", "glasses", 1]]];
+      return score(
+        runtime,
+        find("edit-water-undo"),
+        ok({
+          name: "Water",
+          state: { glasses: 0, goal: 8 },
+          view: [
+            ["progress", "$glasses", "$goal"],
+            guard ? ["when", ["gt", "$glasses", 0], [undo]] : undo,
+          ],
+        }),
+      );
+    };
+    expect(edit(true)).toMatchObject({ behaved: true });
+    expect(edit(false)).toMatchObject({ failed: "behaviour" });
+  });
+
+  test("a repeated checkbox can be identified by its neighbouring item name", () => {
+    const result = score(
+      runtime,
+      find("edit-packing-tick"),
+      ok({
+        name: "Packing",
+        state: { items: [], draft: "" },
+        view: [
+          [
+            "repeat",
+            "items",
+            [
+              [
+                "row",
+                [
+                  ["text", "$item"],
+                  ["checkbox", "Packed", "$item"],
+                ],
+              ],
+            ],
+          ],
+        ],
+      }),
+    );
+    expect(result).toMatchObject({ behaved: true });
+  });
+});

@@ -137,25 +137,32 @@ export function drive(rt: Runtime, start: App, steps: Step[]): Outcome {
     }
     if ("click" in step) {
       const label = pattern(step.click);
-      const target = locate(
-        app,
-        controls,
-        (c) => c.kind === "button" && label.test(c.label ?? ""),
-        step.in,
-      )[step.nth ?? 0];
-      if (!target) return `No button /${step.click}/${step.in ? ` in /${step.in}/` : ""}`;
-      for (let i = 0; i < (step.times ?? 1); i++)
+      for (let i = 0; i < (step.times ?? 1); i++) {
+        const target = locate(
+          app,
+          i === 0 ? controls : rt.render(app),
+          (c) => c.kind === "button" && label.test(c.label ?? ""),
+          step.in,
+        )[step.nth ?? 0];
+        if (!target) {
+          if (step.ifVisible) return;
+          return `No button /${step.click}/${step.in ? " in /" + step.in + "/" : ""}`;
+        }
         app = rt.run(app, target.actions as never[], target.scope as never);
+      }
       return;
     }
     if ("toggle" in step) {
       const label = pattern(step.toggle);
-      const target = locate(
-        app,
-        controls,
-        (c) => c.kind === "checkbox" && label.test(c.label ?? ""),
-        step.in,
-      )[step.nth ?? 0];
+      const boxes = locate(app, controls, (c) => c.kind === "checkbox", step.in);
+      const direct = boxes.filter((c) => label.test(c.label ?? ""));
+      const adjacent = () =>
+        flatten(controls).flatMap((row) => {
+          if (row.kind !== "row" || !row.children || !label.test(describe(app, row))) return [];
+          const matches = flatten(row.children).filter((c) => boxes.includes(c));
+          return matches.length === 1 ? matches : [];
+        });
+      const target = (direct.length ? direct : adjacent())[step.nth ?? 0];
       if (!target) return `No checkbox /${step.toggle}/`;
       if (target.actions) app = rt.run(app, target.actions as never[], target.scope as never);
       else

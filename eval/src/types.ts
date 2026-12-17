@@ -6,7 +6,7 @@ export type State = Record<string, Value>;
 // a target. For `see`, it picks the smallest matching container with two or more controls.
 export type Step =
   | { seconds: number }
-  | { click: string; in?: string; nth?: number; times?: number }
+  | { click: string; in?: string; nth?: number; times?: number; ifVisible?: boolean }
   | { type: string; text: string; in?: string }
   | { toggle: string; in?: string; nth?: number }
   | { see: string; in?: string }

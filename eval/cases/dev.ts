@@ -470,7 +470,9 @@ export const dev: Case[] = [
     steps: [
       { click: "undo|remove|-|−" },
       { see: "progress:2/8" },
-      { click: "undo|remove|-|−", times: 3 },
+      { click: "undo|remove|-|−", times: 2 },
+      { see: "progress:0/8" },
+      { click: "undo|remove|-|−", ifVisible: true },
       { see: "progress:0/8" },
     ],
   },
