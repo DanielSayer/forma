@@ -232,6 +232,18 @@ test("removing, deleting and resetting are refused even with a forged id", () =>
     label: "Remove",
     available: false,
   });
+  const orders = entryOf({
+    name: "Orders",
+    state: { orders: ["Tea"] },
+    view: [["button", "Clear", [["clear", "orders"]]]],
+  });
+  expect(inspect(orders).controls).toContainEqual({
+    kind: "button",
+    label: "Clear",
+    available: false,
+  });
+  expect(() => act(orders, [{ control: "Clear", value: "", times: 1 }])).toThrow();
+  expect(orders.app.state.orders).toEqual(["Tea"]);
   const board = entryOf(scoreboard);
   for (const forged of ["bReset", "b0", "Remove"])
     expect(() => act(shop, [{ control: forged, value: "", times: 1 }])).toThrow(/not shown/);

@@ -268,3 +268,27 @@ describe("inclusive numeric thresholds", () => {
     expect(() => openApp(decode(JSON.stringify(unconverted)))).toThrow("finite number");
   });
 });
+
+test("a generated clear action empties a list without losing other fields or blocking new entries", () => {
+  const definition = decode(
+    JSON.stringify({
+      name: "Queue",
+      state: [
+        { key: "queue", value: [] },
+        { key: "draft", value: "" },
+      ],
+      collections: [],
+      schedules: [],
+      view: [
+        { button: "Empty", actions: [{ clear: "queue" }] },
+        { button: "Add", actions: [{ action: "append", target: "queue", value: "$draft" }] },
+        { repeat: "queue", children: [{ display: "text", value: "$item" }] },
+      ],
+    }),
+  );
+  const app = openApp(definition, { queue: ["Tea", "Milk"], draft: "Coffee" });
+  expect(render(app).map((c) => c.label)).toEqual(["Empty", "Add", "Tea", "Milk"]);
+  const cleared = run(app, render(app)[0].actions!);
+  expect(render(cleared).map((c) => c.label)).toEqual(["Empty", "Add"]);
+  expect(render(run(cleared, render(cleared)[1].actions!)).at(-1)?.label).toBe("Coffee");
+});
