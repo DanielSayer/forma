@@ -2,6 +2,7 @@ import { z } from "zod";
 import { openApp, type Definition } from "@forma/runtime";
 
 import type { Entry, Library } from "./library";
+import { noteTouched } from "./libraryTouched";
 
 const legacyKey = "forma.prototype.v1";
 export const libraryKey = "forma.library.v1";
@@ -17,6 +18,7 @@ const storedEntry = z.strictObject({
     .array(z.strictObject({ version: z.number().int().min(0), definition }))
     .max(historyLimit),
   deleted: z.boolean(),
+  touched: z.array(z.string()).optional(),
   definition,
   state: z.record(z.string(), z.unknown()),
   checked: z.record(z.string(), z.array(z.number())),
@@ -94,7 +96,7 @@ export function loadLibrary(): Library {
   }
 }
 
-export function saveLibrary(current: Library, next: Library): Library {
+export function saveLibrary(current: Library, changed: Library): Library {
   if (current.problem) throw Error("Saved apps are unreadable. Retry loading before saving.");
   const before = localStorage.getItem(libraryKey);
   if (
@@ -102,6 +104,7 @@ export function saveLibrary(current: Library, next: Library): Library {
     (before === null && localStorage.getItem(legacyKey) !== (current.legacySnapshot ?? null))
   )
     throw Error("Your apps changed in another tab. Reload to see the latest data.");
+  const next = noteTouched(current, changed);
   const snapshot = serialize(next);
   stored.parse(JSON.parse(snapshot));
   if (next.active !== null && !next.entries.some((e) => e.id === next.active && !e.deleted))

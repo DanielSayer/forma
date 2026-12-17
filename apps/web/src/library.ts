@@ -1,4 +1,4 @@
-import { openApp, type App, type Definition } from "@forma/runtime";
+import { openApp, reviseDefaults, type App, type Definition } from "@forma/runtime";
 import { edit, undo, type Revision } from "./revisions";
 import { historyLimit } from "./libraryStorage";
 
@@ -12,6 +12,8 @@ export type Entry = {
   previous?: Definition;
   history: { version: number; definition: Definition }[];
   deleted: boolean;
+  // State fields the household has changed. Absent for apps saved before tracking began.
+  touched?: string[];
 };
 export type Widget = { id: string; size: "small" | "medium" | "large" };
 export type Reminder = { id: string; day: number; minute: number; last?: string };
@@ -41,6 +43,13 @@ function replace(lib: Library, entry: Entry): Library {
   return { ...lib, entries: lib.entries.map((e) => (e.id === entry.id ? entry : e)) };
 }
 
+// Without a touched list every field counts as touched, so no live value is replaced.
+function settle(entry: Entry, after: App): App {
+  if (!entry.touched) return after;
+  const state = reviseDefaults(entry.app.definition, after.definition, after.state, entry.touched);
+  return openApp(after.definition, state, after.checked);
+}
+
 function revise(entry: Entry, next: Revision): Entry {
   const history = [
     ...entry.history,
@@ -50,7 +59,7 @@ function revise(entry: Entry, next: Revision): Entry {
   return {
     ...entry,
     name,
-    app: next.app!,
+    app: settle(entry, next.app!),
     version: next.version,
     previous: next.previous,
     history,
@@ -66,6 +75,7 @@ export function createApp(lib: Library, definition: unknown): Library {
     version: 1,
     history: [],
     deleted: false,
+    touched: [],
   };
   return { ...lib, entries: [...lib.entries, entry], active: entry.id };
 }
@@ -95,7 +105,7 @@ export function renameApp(lib: Library, id: string, name: string): Library {
 }
 
 export function duplicateApp(lib: Library, id: string): Library {
-  const { name, app } = live(lib, id);
+  const { name, app, touched } = live(lib, id);
   const copy: Entry = {
     id: crypto.randomUUID(),
     name: name + " copy",
@@ -103,6 +113,7 @@ export function duplicateApp(lib: Library, id: string): Library {
     version: 1,
     history: [],
     deleted: false,
+    touched,
   };
   return { ...lib, entries: [...lib.entries, copy] };
 }
