@@ -115,3 +115,18 @@ test.each([
 ])("rejects ambiguous or oversized shapes: %s", (message, node) => {
   expect(() => open({ ...scoreboard, view: [node] })).toThrow(message);
 });
+
+test("a lone dollar sign or amount is literal text beside a live value", () => {
+  const raw = {
+    name: "Bike fund",
+    state: { saved: 0 },
+    view: [
+      ["text", ["concat", "$", ["concat", "$saved", " of $200 saved"]]],
+      ["text", "$200 goal"],
+      ["button", "Add $20", [["set", "saved", ["add", "$saved", 20]]]],
+    ],
+  };
+  const app = press(open(raw), "Add $20");
+  expect(labels(app)).toEqual(["$20 of $200 saved", "$200 goal", "Add $20"]);
+  expect(labels(openApp(raw, app.state))[0]).toBe("$20 of $200 saved");
+});

@@ -1,5 +1,6 @@
 import {
   install,
+  isReference,
   type App,
   type State,
   type Value,
@@ -21,16 +22,16 @@ function toNumber(x: Value) {
 }
 function evaluate(expr: Expr, state: State, scope: Scope): Value {
   if (!Array.isArray(expr)) {
-    if (typeof expr === "string" && expr.startsWith("$item."))
+    if (isReference(expr) && expr.startsWith("$item."))
       return (scope.item as Row)[expr.slice("$item.".length)];
-    if (typeof expr === "string" && expr.startsWith("$")) {
+    if (isReference(expr)) {
       const key = expr.slice(1);
       return key === "item" ? (scope.item as Scalar) : key === "index" ? scope.index! : state[key];
     }
     return expr;
   }
   const [op, ...args] = expr;
-  if (op.startsWith("$") && !args.length) return evaluate(op, state, scope);
+  if (isReference(op) && !args.length) return evaluate(op, state, scope);
   if (op === "now") return new Date().toISOString();
   if (op === "today") return localDate(new Date());
   if (op === "sum")

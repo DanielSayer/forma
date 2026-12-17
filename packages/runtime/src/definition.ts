@@ -82,6 +82,12 @@ const operators = {
 };
 const recordActions = ["insert", "update", "delete"];
 
+// Other strings starting with "$", such as "$" or "$200", are literal text.
+const referencePattern = /^\$(?:item\.)?[a-zA-Z]\w*$/;
+export function isReference(e: unknown): e is string {
+  return typeof e === "string" && referencePattern.test(e);
+}
+
 function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw Error(message);
 }
@@ -152,15 +158,15 @@ function parse(input: unknown, generated: boolean): Definition {
   }
   function expression(e: unknown, repeat?: string, depth = 0) {
     check(depth < expressionDepth && --budget >= 0, "Expression too complex");
-    if (typeof e === "string" && e.startsWith("$item.")) {
+    if (isReference(e) && e.startsWith("$item.")) {
       itemColumn(e, repeat);
-    } else if (typeof e === "string" && e.startsWith("$")) {
+    } else if (isReference(e)) {
       check(!(e === "$item" && columnsOf(repeat)), "Use $item.column for records");
       if (repeat && (e === "$item" || e === "$index")) return;
       field(e.slice(1));
     } else if (Array.isArray(e)) {
       const [op, ...args] = tuple(e);
-      if (op.startsWith("$") && !args.length) {
+      if (isReference(op) && !args.length) {
         expression(op, repeat, depth + 1);
         return;
       }
