@@ -54,6 +54,18 @@ The agent sends transcripts or typed requests, recent turns, local time, app nam
 5. Pin a four-player scoreboard and a shopping checklist. Disconnect the network. Tap Sarah's +1 once, then say “Give Sarah five points”, “Give everyone else two” and “Who's winning?” in separate turns. Check for 6, 2, 2 and 2, a spoken lead of four and the same definition revision.
 6. Say “Check off milk” on Home, open the shopping list and ask “What's left?” Confirm the remaining items match the widget. Restart Android while offline and check the scores and checkmarks again.
 
+## Check emulator audio
+
+Start the Android Virtual Device with audio enabled before attaching a device panel. An emulator launched with `-no-audio` can report successful playback while sending nothing to the computer. If a running emulator goes silent, close it and start it again without loading a snapshot.
+
+With the debug app and its instrumentation APK installed on a single emulator, run this from PowerShell to play “Voice check” twice.
+
+```powershell
+& "$env:ANDROID_HOME\platform-tools\adb.exe" shell am instrument -w -e playSpeech true -e class 'app.forma.launcher.voice.DeviceSpeechTest#offlineEngineCompletesTwoConsecutiveReplies' app.forma.launcher.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Listen for both replies and check the emulator in the host volume mixer. The test checks Android's completion callbacks. It cannot verify the host audio path.
+
 ## Not yet covered
 
 Speech, reminders that fire while the screen is off, device restart and behaviour on inexpensive hardware still need testing on a device. Storage remains WebView `localStorage`.
