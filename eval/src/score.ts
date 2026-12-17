@@ -3,6 +3,19 @@ import type { Case, Reply, Score } from "./types.ts";
 
 // Matches the server message for an OpenAI response that failed schema decoding.
 const decodeFailure = /invalid definition/i;
+// Match server messages for failures that every later request would repeat.
+const authFailure =
+  /rejected the credentials|reconnect chatgpt|set openai_api_key|plan access was not granted|cannot use the selected model|choose an available chatgpt model/i;
+const quotaFailure = /usage or rate limit/i;
+
+export type Fatal = "auth" | "quota";
+
+export function fatal({ status, body }: Reply): Fatal | undefined {
+  if (status === 200) return undefined;
+  if (quotaFailure.test(body.error ?? "")) return "quota";
+  if (status === 401 || status === 403 || authFailure.test(body.error ?? "")) return "auth";
+  return undefined;
+}
 
 function extract(reply: Reply): { definition: unknown } | Score {
   const { status, body } = reply;

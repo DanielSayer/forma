@@ -75,3 +75,18 @@ export type Attempt = Score & {
   raw?: string;
   decoded?: unknown;
 };
+
+// Why a run stopped before its plan finished. The stopped trial is excluded from rates.
+export type Abort = {
+  kind: "auth" | "quota" | "error" | "limit";
+  reason: string;
+  case: string;
+  repeat: number;
+  attempt: number;
+  status?: number;
+  // Generation requests sent, including the one that failed.
+  requests: number;
+  // Tokens the failing reply reported, if any.
+  input?: number;
+  output?: number;
+};
