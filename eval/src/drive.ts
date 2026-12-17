@@ -23,6 +23,7 @@ export type App = {
   checked: Record<string, number[]>;
 };
 export type Runtime = {
+  reviseDefaults?: typeof import("../../packages/runtime/src/defaults.ts").reviseDefaults;
   openApp(input: unknown, previous?: State, checked?: App["checked"]): App;
   render(app: App): Control[];
   run(app: App, actions: never[], scope?: never): App;

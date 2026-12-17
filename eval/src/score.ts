@@ -1,4 +1,4 @@
-import { reviseDefaults, type Shape } from "../../packages/runtime/src/defaults.ts";
+import type { Shape } from "../../packages/runtime/src/defaults.ts";
 import { drive, type Runtime } from "./drive.ts";
 import type { Case, Reply, Score } from "./types.ts";
 
@@ -41,14 +41,15 @@ export function score(
   } catch (e) {
     return { valid: false, failed: "structure", reason: (e as Error).message };
   }
-  // Mirrors the library edit. Seeds mark changed fields by giving them non-default values,
-  // so an empty touched list leaves every such value alone.
   const seed = test.seed;
-  const state =
-    seed && reviseDefaults(seed.definition as Shape, definition as Shape, seed.state, []);
   let app;
   try {
-    app = rt.openApp(definition, state, seed?.checked);
+    app = rt.openApp(definition, seed?.state, seed?.checked);
+    // Use the measured checkout's edit semantics. Seeds express changed fields via non-default values.
+    if (seed && rt.reviseDefaults) {
+      const state = rt.reviseDefaults(seed.definition as Shape, app.definition, app.state, []);
+      app = rt.openApp(app.definition, state, app.checked);
+    }
   } catch (e) {
     return { valid: false, failed: "semantic", reason: (e as Error).message };
   }

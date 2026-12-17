@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { reviseDefaults } from "../packages/runtime/src/defaults.ts";
 import * as definitions from "../packages/runtime/src/definition.ts";
 import { openApp, render, run } from "../packages/runtime/src/execute.ts";
 import { suite } from "./cases/index.ts";
@@ -10,6 +11,7 @@ const runtime = {
   openApp,
   render,
   run,
+  reviseDefaults,
   parseDefinition: definitions.parseGeneratedDefinition,
 } as unknown as Runtime & { parseDefinition(input: unknown): unknown };
 const goal = suite.find(({ test }) => test.id === "edit-water-goal")!.test;
@@ -36,4 +38,9 @@ test("an edit that revises an untouched default reaches the live app", () => {
 test("a revised default never replaces a live value that differs from the old one", () => {
   const result = score(runtime, { ...goal, steps: [{ see: "progress:3/8" }] }, ok(water(5, 8)));
   expect(result).toMatchObject({ preserved: true, behaved: true });
+});
+
+test("a target checkout without default merging retains its original edit behaviour", () => {
+  const earlier = { ...runtime, reviseDefaults: undefined };
+  expect(score(earlier, goal, ok(water(0, 10)))).toMatchObject({ preserved: true, behaved: false });
 });
