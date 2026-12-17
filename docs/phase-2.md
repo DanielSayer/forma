@@ -8,6 +8,8 @@ Choose **Pin to Home** in an app window or under **Manage** in Apps, then choose
 
 In Apps, open **Manage** to rename, duplicate, delete or inspect versions. A duplicate starts with a copy of current data and its own history. Restore a definition to change behaviour while keeping compatible values, records and added columns. Five earlier definitions are retained. **Undo edit** returns to the last definition once. Deleted apps retain their data until browser storage is cleared. Restoring one leaves its widget and weekly schedule off.
 
+For new apps, Forma tracks changes to values and checkmarks between saves. An edit can update a default that nobody has changed, such as a daily goal. A counter changed back to its starting value still counts as changed. Older saves without this tracking retain their values. An edit that substitutes an incompatible new checklist for a populated list can be refused to keep the original items available.
+
 ## Connected conversation
 
 Each request starts with the household catalogue, local time and up to six turns from the last five minutes. History lives in memory and clears on reload or provider change. A question or live action can inspect up to four apps. An inspection describes rendered controls and values, including form fields. It excludes hidden state and app definitions. A question cannot switch to a write after inspection.

@@ -1,5 +1,23 @@
 # Generation quality
 
+## Development failures, 17 December 2026
+
+The [Phase 3.1 baseline](phase-3-1.md) had 12 supported development failures. We changed the generated application format, runtime and scoring before running those same prompts once each on Windows with Node 26.7.0 and the OpenAI API. We made no held-out requests.
+
+| Evidence | Behaviour checks passed | What it measures |
+| --- | ---: | --- |
+| [Fresh GPT-6 Luna responses](../eval/baselines/2026-12-17-luna-repairs/summary.json) at `e04c7f2` | 8/12 | One live attempt per previously failing request, no retries |
+| [Replay of the same 12 outputs](../eval/baselines/2026-12-17-luna-repairs/replayed.json) at `a3b201f` | 12/12 | Compatibility after the four remaining failures were investigated |
+| Replay of the original 44 supported development outputs | 40/44 | Original definitions under the revised runtime and checks, previously 32/44 |
+
+The live run used 21,452 input and 5,916 output tokens. The estimate was US$0.0051 using the same rates as the baseline. Both replays used zero additional calls. The targeted sample and changed checks cannot establish a new overall success rate.
+
+Two fresh responses cleared a text input after saving its value. Generated text clears now become ordinary empty-string assignments. The turn tracker used a standalone heading, so the evaluator now follows both displayed turns and the round change. The checklist edit moved the controls to an empty collection. Compatible text and checkbox pairs now use the original list when the input binding matches. The browser tests exercise reload and undo after subsequent changes.
+
+Other fixes address currency literals, record names, clearing lists, multiline logs and revised defaults. The evaluator now re-reads controls between presses, recognises checkbox labels in the same row and checks that emphasis moves to a new leader. The original reading log, timer, clear-list and leaderboard outputs still fail on replay. Fresh outputs for those four passed after the final repairs. The reading-log check covers immediate additions and counts, not a calendar year rollover.
+
+To replay, copy the [archived development run](../eval/baselines/2026-12-17-luna-repairs/summary.json) directory under `eval/results/` and run `node eval/rescore.ts` on that copy. Rescoring rewrites the copy. Keep the original live report intact.
+
 ## Local trial, 14 December 2026
 
 Each table shows one attempt per request, with a fresh Chromium context per creation on Windows. Forma ran on port 5191 with local Ollama `gpt-oss:20b` (model 17052f91a42e, 4096 context, temperature 0, low reasoning). The machine has a Ryzen 7 5800X3D and an RTX 3060 Ti. Ollama reported a 56% CPU and 44% GPU split. Elapsed time runs from pressing Enter to the first visible app or error, or until the edit cleared the prompt. Token counts come from Ollama. The response was buffered, so time to first token is unavailable.
