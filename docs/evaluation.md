@@ -79,6 +79,26 @@ For an API estimate, supply both `--input-usd-per-mtok` and `--output-usd-per-mt
 
 Credentials, model access, quota and rate limit failures stop generation. The command exits unsuccessfully and saves partial results. The unfinished trial is excluded from success rates. Its calls still count towards usage. Check the abort reason before spending more.
 
+## Rendered conversations
+
+Install Chromium with `pnpm --filter @forma/web exec playwright install chromium`. Run from the repository root.
+
+```sh
+# No external calls. Exercises the runner and UI with simulated replies.
+node apps/web/scripts/evaluate.ts --fixture
+
+# Billed OpenAI API. One shared cap for both scenarios and all repeats.
+node apps/web/scripts/evaluate.ts --allow-paid --max-requests 32
+```
+
+The live command requires a clean checkout and uses the browser's API configuration. The same optional price flags apply. Each command has its own limit. For a 100-call allowance, reserve 68 calls for generation and 32 for conversations. Stop after an access or quota error in either run.
+
+Each scenario starts in a fresh 1024 ? 600 Chromium context. A scoreboard and a packing list test creation, touch, live actions, questions, edits, reload and unsupported requests. The scoreboard adds ambiguity and a win-by-two finish. An unsuccessful turn stops its scenario. The runner tries the other scenario unless it runs out of calls or detects a provider access or quota error. Use `--repeats N` for independent trials.
+
+See `eval/results/conversation-<time>/` for metadata, `turns.jsonl` and `summary.json`. Each turn records the visible app text, reply, model calls, token counts when reported and time from pressing Enter until the prompt settles on a rendered frame. Verification taps and reloads happen after timing. Latency summaries use successful turns only. A missing later turn was never exercised. Review the text on failures because a different layout or a valid paraphrase can fool these checks. Fixture timings include no inference and are unsuitable for performance comparisons.
+
+## Generation workflow
+
 ### Measuring a fixed revision
 
 Other work can move `HEAD` during a long run, so measure a baseline from a separate checkout:
@@ -120,9 +140,7 @@ The archived results used a local model. Record the provider, model and conditio
 
 - **Matchers are heuristic.** Text locators can miss unusual labels, such as a team's score rendered outside its row, or accept an accidental match. References cover 19 cases. The others rely on review of dev failures. Expect some false negatives and spot-check failures before drawing conclusions.
 - **Flat repeats cannot be scoped.** `in` only works when each repeated item is wrapped in a container. Some list steps then fall back to the first match.
-- **No browser rendering.** The harness checks runtime controls, not React output or Playwright interaction. Rendering problems, layout and the `Preview` form-submit path are not measured.
-- **Edits are single turn from fixed seeds.** Chains of create then several edits, and edits to model-generated apps, are not covered.
-- **Latency stops at the response.** Rendering and time to first token are not measured.
-- **Paid providers were not exercised.** Their classification is tested with simulated replies only. The OpenAI base URL is fixed in `apps/web/server/openai.ts`, so no local fake can stand in.
+- **Generation and conversation measure different paths.** The 68 generation cases use runtime controls, fixed edit seeds and HTTP timing. Only the two browser scenarios measure rendered conversations. Neither measures time to first token, Android speech or device restarts.
+- **Provider coverage.** The live API baseline does not establish ChatGPT plan access or performance.
 - **Small samples.** At 47 or 21 trials, one case moves a rate by 2 to 5 points. Use repeats before treating small differences as real.
 - **Custom code is not recorded.** The validation plan asks which requests need custom code. Gap cases approximate this but a per-failure capability note is still manual.
