@@ -12,10 +12,13 @@ import { display, expandWhen, expressionDepth } from "./generated";
 
 const scalar = z.union([z.string().max(2000), z.number(), z.boolean()]);
 const value = z.union([scalar, z.array(scalar).max(200)]);
-const key = z
+const identifier = z
   .string()
   .regex(/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/)
-  .refine((k) => !(k in Object.prototype) && !["item", "index"].includes(k));
+  .refine((k) => !(k in Object.prototype));
+// $item and $index name the current repeat entry, but columns are always read as $item.column.
+const key = identifier.refine((k) => !["item", "index"].includes(k));
+const column = identifier.refine((k) => k !== "id");
 const base = z.strictObject({
   name: z.string().trim().min(1).max(80),
   state: z.record(key, value),
@@ -33,10 +36,7 @@ const base = z.strictObject({
     .record(
       key,
       z
-        .record(
-          key.refine((k) => k !== "id"),
-          z.enum(columnTypes),
-        )
+        .record(column, z.enum(columnTypes))
         .refine((c) => Object.keys(c).length >= 1 && Object.keys(c).length <= 20),
     )
     .refine((c) => Object.keys(c).length <= 10)

@@ -229,3 +229,51 @@ test("rejects collections that start with data or reserve the id column", () => 
   expect(() => openApp({ ...base, state: { expenses: ["a"] }, view })).toThrow();
   expect(() => openApp({ ...base, collections: { e: { id: "string" } }, view })).toThrow();
 });
+
+test("a shopping list can name its text column item and tick records off across reloads", () => {
+  const shopping = {
+    name: "Shopping",
+    state: { entry: "" },
+    collections: { shopping: { item: "string", bought: "boolean" } },
+    view: [
+      ["input", "Item", "entry"],
+      [
+        "button",
+        "Add",
+        [
+          ["insert", "shopping", { item: "$entry", bought: false }],
+          ["set", "entry", ""],
+        ],
+      ],
+      [
+        "repeat",
+        "shopping",
+        [
+          [
+            "row",
+            [
+              ["text", "$item.item"],
+              ["checkbox", "Bought", "$item.bought"],
+            ],
+          ],
+        ],
+      ],
+    ],
+  };
+  const add = (app: App, entry: string) => {
+    const typed = openApp(app.definition, { ...app.state, entry });
+    return run(typed, render(typed)[1].actions!);
+  };
+  const app = add(add(openApp(shopping), "Milk"), "Eggs");
+  const milk = (render(app)[2] as Control & { children: Control[] }).children[1];
+  const ticked = run(app, milk.actions!, milk.scope);
+  const reloaded = openApp(shopping, JSON.parse(JSON.stringify(ticked.state)));
+  const shown = render(reloaded)
+    .slice(2)
+    .map(({ children }) => [children![0].label, children![1].checked]);
+  expect(shown).toEqual([
+    ["Milk", true],
+    ["Eggs", false],
+  ]);
+  expect(() => openApp({ ...shopping, state: { entry: "", item: "" } })).toThrow();
+});
