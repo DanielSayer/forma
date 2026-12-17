@@ -1,0 +1,160 @@
+{
+  "meta": {
+    "runId": "2026-12-17T12-16-45-434Z",
+    "startedAt": "2026-12-17T12:16:46.271Z",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "commit": "e04c7f2b78fe8136e26a12697e851bb95345645c",
+    "dirty": false,
+    "sources": "8655816b87f93eb2",
+    "split": "dev",
+    "cases": [
+      "shopping-tick",
+      "reading-log",
+      "coffee-orders",
+      "turns-rounds",
+      "bike-savings",
+      "board-scores-negative",
+      "timer-teeth",
+      "edit-packing-clear",
+      "edit-packing-tick",
+      "edit-water-goal",
+      "edit-water-undo",
+      "edit-leaderboard"
+    ],
+    "repeats": 1,
+    "retries": 0,
+    "maxRequests": 12,
+    "rates": {
+      "inputUsdPerMTok": 0.1,
+      "outputUsdPerMTok": 0.5
+    },
+    "node": "v26.7.0",
+    "rescoredAt": "2026-12-17T12:20:01.159Z",
+    "rescoredWith": {
+      "commit": "a3b201fdd91e9045a2eae0930b0c3a7d1db50579",
+      "dirty": false,
+      "sources": "97d58e80c7af19a4"
+    }
+  },
+  "groups": {
+    "all": {
+      "trials": 12,
+      "attempts": 12,
+      "firstPassStructural": 1,
+      "firstPassValid": 1,
+      "validWithinRetries": 1,
+      "firstPassBehaviour": 1,
+      "behaviour": 1,
+      "preservation": 1,
+      "meanAttempts": 1,
+      "failures": {},
+      "latencyMs": {
+        "median": 3615,
+        "p95": 6710
+      },
+      "timeToValidMs": {
+        "median": 3615,
+        "p95": 6710
+      },
+      "tokens": {
+        "input": 21452,
+        "output": 5916,
+        "outputMedian": 403.5,
+        "outputP95": 1019
+      }
+    },
+    "dev": {
+      "trials": 12,
+      "attempts": 12,
+      "firstPassStructural": 1,
+      "firstPassValid": 1,
+      "validWithinRetries": 1,
+      "firstPassBehaviour": 1,
+      "behaviour": 1,
+      "preservation": 1,
+      "meanAttempts": 1,
+      "failures": {},
+      "latencyMs": {
+        "median": 3615,
+        "p95": 6710
+      },
+      "timeToValidMs": {
+        "median": 3615,
+        "p95": 6710
+      },
+      "tokens": {
+        "input": 21452,
+        "output": 5916,
+        "outputMedian": 403.5,
+        "outputP95": 1019
+      }
+    },
+    "create": {
+      "trials": 7,
+      "attempts": 7,
+      "firstPassStructural": 1,
+      "firstPassValid": 1,
+      "validWithinRetries": 1,
+      "firstPassBehaviour": 1,
+      "behaviour": 1,
+      "meanAttempts": 1,
+      "failures": {},
+      "latencyMs": {
+        "median": 3798,
+        "p95": 6548
+      },
+      "timeToValidMs": {
+        "median": 3798,
+        "p95": 6548
+      },
+      "tokens": {
+        "input": 12351,
+        "output": 3516,
+        "outputMedian": 436,
+        "outputP95": 955
+      }
+    },
+    "edit": {
+      "trials": 5,
+      "attempts": 5,
+      "firstPassStructural": 1,
+      "firstPassValid": 1,
+      "validWithinRetries": 1,
+      "firstPassBehaviour": 1,
+      "behaviour": 1,
+      "preservation": 1,
+      "meanAttempts": 1,
+      "failures": {},
+      "latencyMs": {
+        "median": 2029,
+        "p95": 6710
+      },
+      "timeToValidMs": {
+        "median": 2029,
+        "p95": 6710
+      },
+      "tokens": {
+        "input": 9101,
+        "output": 2400,
+        "outputMedian": 329,
+        "outputP95": 1019
+      }
+    }
+  },
+  "usage": {
+    "requests": 12,
+    "reported": 12,
+    "unreported": 0,
+    "tokens": {
+      "input": 21452,
+      "output": 5916
+    },
+    "rates": {
+      "inputUsdPerMTok": 0.1,
+      "outputUsdPerMTok": 0.5
+    },
+    "estimatedUsd": 0.0051032000000000004,
+    "lowerBound": false
+  }
+}

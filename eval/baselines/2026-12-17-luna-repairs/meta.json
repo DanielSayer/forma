@@ -1,0 +1,32 @@
+{
+  "runId": "2026-12-17T12-16-45-434Z",
+  "startedAt": "2026-12-17T12:16:46.271Z",
+  "provider": "openai",
+  "model": "gpt-6-luna",
+  "commit": "e04c7f2b78fe8136e26a12697e851bb95345645c",
+  "dirty": false,
+  "sources": "8655816b87f93eb2",
+  "split": "dev",
+  "cases": [
+    "shopping-tick",
+    "reading-log",
+    "coffee-orders",
+    "turns-rounds",
+    "bike-savings",
+    "board-scores-negative",
+    "timer-teeth",
+    "edit-packing-clear",
+    "edit-packing-tick",
+    "edit-water-goal",
+    "edit-water-undo",
+    "edit-leaderboard"
+  ],
+  "repeats": 1,
+  "retries": 0,
+  "maxRequests": 12,
+  "rates": {
+    "inputUsdPerMTok": 0.1,
+    "outputUsdPerMTok": 0.5
+  },
+  "node": "v26.7.0"
+}
