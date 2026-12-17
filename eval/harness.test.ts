@@ -17,8 +17,15 @@ const dir = pathToFileURL(
 const { openApp, render, run } = await import(/* @vite-ignore */ `${dir}/execute.ts`);
 const definitions = await import(/* @vite-ignore */ `${dir}/definition.ts`);
 const parseDefinition = definitions.parseGeneratedDefinition ?? definitions.parseDefinition;
-const { reviseDefaults } = await import(/* @vite-ignore */ `${dir}/index.ts`);
-const runtime = { openApp, render, run, parseDefinition, reviseDefaults } as unknown as Runtime & {
+const { reviseDefaults, openEditedApp } = await import(/* @vite-ignore */ `${dir}/index.ts`);
+const runtime = {
+  openApp,
+  render,
+  run,
+  parseDefinition,
+  reviseDefaults,
+  openEditedApp,
+} as unknown as Runtime & {
   parseDefinition(input: unknown): unknown;
 };
 const byId = new Map(suite.map(({ test }) => [test.id, test]));

@@ -44,7 +44,10 @@ export function score(
   const seed = test.seed;
   let app;
   try {
-    app = rt.openApp(definition, seed?.state, seed?.checked);
+    app =
+      seed && rt.openEditedApp
+        ? rt.openEditedApp(rt.openApp(seed.definition, seed.state, seed.checked), definition)
+        : rt.openApp(definition, seed?.state, seed?.checked);
     // Use the measured checkout's edit semantics. Seeds express changed fields via non-default values.
     if (seed && rt.reviseDefaults) {
       const state = rt.reviseDefaults(seed.definition as Shape, app.definition, app.state, []);
