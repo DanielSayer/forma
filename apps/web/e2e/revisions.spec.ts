@@ -75,3 +75,38 @@ test("an older tab cannot overwrite newer entries", async ({ page, context }) =>
   await expect(page.getByLabel("Journal")).toHaveValue("Latest entry", { timeout: 1000 });
   await expect(stale.getByRole("alert")).toContainText("Reload");
 });
+
+test("a generated goal edit survives reload and undo retains subsequent progress", async ({
+  page,
+}) => {
+  const tracker = (goal: number) => ({
+    name: "Water",
+    state: { glasses: 0, goal },
+    view: [
+      ["progress", "$glasses", "$goal"],
+      ["button", "Drink", [["increment", "glasses", 1]]],
+    ],
+  });
+  const definitions = [tracker(8), tracker(10)];
+  await page.route("**/api/generate", (route) =>
+    route.fulfill({ json: { definition: definitions.shift() } }),
+  );
+  await page.goto("/");
+  const prompt = page.getByLabel("Prompt");
+  const drink = page.getByRole("button", { name: "Drink", exact: true });
+  const progress = page.getByRole("region", { name: "Water window" }).getByRole("progressbar");
+  await prompt.fill("Track glasses against a goal of eight");
+  await prompt.press("Enter");
+  await drink.click();
+  await prompt.fill("Change the goal to ten");
+  await prompt.press("Enter");
+  await expect(progress).toHaveAttribute("max", "10");
+  await page.reload();
+  await expect(progress).toHaveAttribute("value", "1");
+  await expect(progress).toHaveAttribute("max", "10");
+  await drink.click();
+  await page.getByRole("button", { name: "Undo edit" }).click();
+  await page.reload();
+  await expect(progress).toHaveAttribute("value", "2");
+  await expect(progress).toHaveAttribute("max", "8");
+});
