@@ -1,0 +1,279 @@
+{
+  "meta": {
+    "runId": "2026-12-17T12-01-24-267Z",
+    "startedAt": "2026-12-17T12:01:25.075Z",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "commit": "6c5603de900159b531a5049cdcef8c8437784304",
+    "dirty": false,
+    "sources": "0683ae643450eb1b",
+    "split": "all",
+    "cases": [
+      "water-goal",
+      "two-teams",
+      "packing-list",
+      "door-tally",
+      "four-players-100",
+      "shopping-tick",
+      "dishes-rota",
+      "exercise-week",
+      "bill-split",
+      "baby-feeds",
+      "guest-list",
+      "holiday-countdown",
+      "pocket-money",
+      "reading-log",
+      "plant-watering",
+      "pills",
+      "quiz-percent",
+      "steps-goal",
+      "todo-remaining",
+      "coffee-orders",
+      "workout-sets",
+      "movie-vote",
+      "pancake-scale",
+      "turns-rounds",
+      "dog-walks",
+      "bills-unpaid",
+      "bike-savings",
+      "grandpa-tally",
+      "attendance",
+      "board-scores-negative",
+      "practice-history",
+      "timer-teeth",
+      "celsius",
+      "dice",
+      "edit-counter-reset",
+      "edit-counter-step",
+      "edit-win-by-ten",
+      "edit-packing-count",
+      "edit-packing-clear",
+      "edit-packing-tick",
+      "edit-water-goal",
+      "edit-water-undo",
+      "edit-rota-skip",
+      "edit-tally-history",
+      "edit-leaderboard",
+      "edit-give-sarah",
+      "edit-shopping-remaining",
+      "fridge-list",
+      "laundry-goal",
+      "homework-unlock",
+      "carpool",
+      "pushup-challenge",
+      "bake-sale",
+      "gift-ideas",
+      "sleep-hours",
+      "cat-fed",
+      "volleyball",
+      "reward-stars",
+      "bathroom-queue",
+      "grocery-budget",
+      "lap-counter",
+      "tv-limit",
+      "edit-laundry-goal",
+      "edit-plus-ones",
+      "edit-score-minus",
+      "edit-goal-met",
+      "edit-packing-remove",
+      "edit-packing-undo-last"
+    ],
+    "repeats": 1,
+    "retries": 0,
+    "maxRequests": 68,
+    "rates": {
+      "inputUsdPerMTok": 0.1,
+      "outputUsdPerMTok": 0.5
+    },
+    "node": "v26.7.0"
+  },
+  "groups": {
+    "all": {
+      "trials": 64,
+      "attempts": 64,
+      "firstPassStructural": 0.953125,
+      "firstPassValid": 0.953125,
+      "validWithinRetries": 0.953125,
+      "firstPassBehaviour": 0.75,
+      "behaviour": 0.75,
+      "preservation": 1,
+      "meanAttempts": 1,
+      "failures": {
+        "behaviour": 13,
+        "structure": 3
+      },
+      "latencyMs": {
+        "median": 3316.5,
+        "p95": 7322
+      },
+      "timeToValidMs": {
+        "median": 3301,
+        "p95": 7322
+      },
+      "tokens": {
+        "input": 102074,
+        "output": 36745,
+        "outputMedian": 513.5,
+        "outputP95": 1132
+      }
+    },
+    "dev": {
+      "trials": 44,
+      "attempts": 44,
+      "firstPassStructural": 0.9545454545454546,
+      "firstPassValid": 0.9545454545454546,
+      "validWithinRetries": 0.9545454545454546,
+      "firstPassBehaviour": 0.6818181818181818,
+      "behaviour": 0.6818181818181818,
+      "preservation": 1,
+      "meanAttempts": 1,
+      "failures": {
+        "behaviour": 12,
+        "structure": 2
+      },
+      "latencyMs": {
+        "median": 3378,
+        "p95": 7498
+      },
+      "timeToValidMs": {
+        "median": 3315.5,
+        "p95": 7498
+      },
+      "tokens": {
+        "input": 70159,
+        "output": 26630,
+        "outputMedian": 513.5,
+        "outputP95": 1178
+      }
+    },
+    "heldout": {
+      "trials": 20,
+      "attempts": 20,
+      "firstPassStructural": 0.95,
+      "firstPassValid": 0.95,
+      "validWithinRetries": 0.95,
+      "firstPassBehaviour": 0.9,
+      "behaviour": 0.9,
+      "preservation": 1,
+      "meanAttempts": 1,
+      "failures": {
+        "behaviour": 1,
+        "structure": 1
+      },
+      "latencyMs": {
+        "median": 3203,
+        "p95": 5198
+      },
+      "timeToValidMs": {
+        "median": 3103,
+        "p95": 5821
+      },
+      "tokens": {
+        "input": 31915,
+        "output": 10115,
+        "outputMedian": 516.5,
+        "outputP95": 750
+      }
+    },
+    "create": {
+      "trials": 47,
+      "attempts": 47,
+      "firstPassStructural": 0.9361702127659575,
+      "firstPassValid": 0.9361702127659575,
+      "validWithinRetries": 0.9361702127659575,
+      "firstPassBehaviour": 0.7659574468085106,
+      "behaviour": 0.7659574468085106,
+      "meanAttempts": 1,
+      "failures": {
+        "behaviour": 8,
+        "structure": 3
+      },
+      "latencyMs": {
+        "median": 3776,
+        "p95": 7322
+      },
+      "timeToValidMs": {
+        "median": 3804,
+        "p95": 7322
+      },
+      "tokens": {
+        "input": 74273,
+        "output": 29119,
+        "outputMedian": 570,
+        "outputP95": 1132
+      }
+    },
+    "edit": {
+      "trials": 17,
+      "attempts": 17,
+      "firstPassStructural": 1,
+      "firstPassValid": 1,
+      "validWithinRetries": 1,
+      "firstPassBehaviour": 0.7058823529411765,
+      "behaviour": 0.7058823529411765,
+      "preservation": 1,
+      "meanAttempts": 1,
+      "failures": {
+        "behaviour": 5
+      },
+      "latencyMs": {
+        "median": 2676,
+        "p95": 9960
+      },
+      "timeToValidMs": {
+        "median": 2676,
+        "p95": 9960
+      },
+      "tokens": {
+        "input": 27801,
+        "output": 7626,
+        "outputMedian": 427,
+        "outputP95": 1508
+      }
+    },
+    "gap": {
+      "trials": 4,
+      "attempts": 4,
+      "firstPassStructural": 1,
+      "firstPassValid": 1,
+      "validWithinRetries": 1,
+      "firstPassBehaviour": 0.25,
+      "behaviour": 0.25,
+      "preservation": 0.5,
+      "meanAttempts": 1,
+      "failures": {
+        "behaviour": 2,
+        "preserve": 1
+      },
+      "latencyMs": {
+        "median": 4129,
+        "p95": 8170
+      },
+      "timeToValidMs": {
+        "median": 4129,
+        "p95": 8170
+      },
+      "tokens": {
+        "input": 6465,
+        "output": 2773,
+        "outputMedian": 592,
+        "outputP95": 1285
+      }
+    }
+  },
+  "usage": {
+    "requests": 68,
+    "reported": 68,
+    "unreported": 0,
+    "tokens": {
+      "input": 108539,
+      "output": 39518
+    },
+    "rates": {
+      "inputUsdPerMTok": 0.1,
+      "outputUsdPerMTok": 0.5
+    },
+    "estimatedUsd": 0.030612900000000002,
+    "lowerBound": false
+  }
+}

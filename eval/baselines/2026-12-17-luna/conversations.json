@@ -1,0 +1,80 @@
+{
+  "runId": "conversation-2026-12-17T12-05-42-359Z",
+  "commit": "ca73506a0df82e153adb5f33d61e46d0a2c58ef8",
+  "dirty": false,
+  "provider": "openai",
+  "model": "gpt-6-luna",
+  "viewport": {
+    "width": 1024,
+    "height": 600
+  },
+  "repeats": 1,
+  "maxRequests": 32,
+  "node": "v26.7.0",
+  "platform": "win32",
+  "planned": 2,
+  "trials": [
+    {
+      "id": "score-two-players",
+      "repeat": 1
+    },
+    {
+      "id": "beach-packing-list",
+      "repeat": 1,
+      "error": "Error: Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('region', { name: / window$/ }).getByRole('button', { name: 'Undo edit' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('region', { name: / window$/ }).getByRole('button', { name: 'Undo edit' }) with timeout 5000ms\n  - waiting for getByRole('region', { name: / window$/ }).getByRole('button', { name: 'Undo edit' })\n"
+    }
+  ],
+  "byKind": {
+    "create": {
+      "attempted": 2,
+      "passed": 2,
+      "medianMs": 5386.5,
+      "p95Ms": 5526
+    },
+    "action": {
+      "attempted": 2,
+      "passed": 2,
+      "medianMs": 2661,
+      "p95Ms": 2717
+    },
+    "question": {
+      "attempted": 2,
+      "passed": 2,
+      "medianMs": 1422.5,
+      "p95Ms": 1434
+    },
+    "ambiguous": {
+      "attempted": 1,
+      "passed": 1,
+      "medianMs": 831,
+      "p95Ms": 831
+    },
+    "edit": {
+      "attempted": 2,
+      "passed": 1,
+      "medianMs": 9125,
+      "p95Ms": 9125
+    },
+    "unsupported": {
+      "attempted": 1,
+      "passed": 1,
+      "medianMs": 1945,
+      "p95Ms": 1945
+    }
+  },
+  "usage": {
+    "requests": 20,
+    "reported": 20,
+    "unreported": 0,
+    "tokens": {
+      "input": 24915,
+      "output": 4191
+    },
+    "rates": {
+      "inputUsdPerMTok": 0.1,
+      "outputUsdPerMTok": 0.5
+    },
+    "estimatedUsd": 0.004587,
+    "lowerBound": false
+  }
+}
