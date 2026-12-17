@@ -1,4 +1,4 @@
-﻿import { openApp, type App, type Definition } from "@forma/runtime";
+﻿import { openApp, openEditedApp, type App, type Definition } from "@forma/runtime";
 
 export type Revision = {
   app: App | null;
@@ -8,7 +8,7 @@ export type Revision = {
 
 export function edit(current: Revision, input: unknown): Revision {
   const { app, version } = current;
-  const next = openApp(input, app?.state, app?.checked);
+  const next = app ? openEditedApp(app, input) : openApp(input);
   for (const [list, columns] of Object.entries(app?.definition.collections ?? {})) {
     const schema = next.definition.collections?.[list];
     if (!schema || Object.entries(columns).some(([key, type]) => schema[key] !== type))
