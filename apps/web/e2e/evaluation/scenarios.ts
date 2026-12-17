@@ -33,7 +33,7 @@ export const prompts = {
     create: "Make a packing list for the beach with towel, sunscreen and hat that I can tick off",
     action: "Tick off sunscreen",
     question: "What's left to pack?",
-    edit: "Show how many items are packed",
+    edit: "Edit the checklist to always display a live count of how many items are packed.",
     unsupported: "Book us a parking space at the beach",
   },
 } as const;
