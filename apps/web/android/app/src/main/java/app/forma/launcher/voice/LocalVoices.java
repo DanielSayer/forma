@@ -28,15 +28,19 @@ final class LocalVoices {
 
     LocalVoices(List<Candidate> candidates, Locale wanted, String lastWorking) {
         this.remaining = new ArrayList<>(candidates);
+        remaining.removeIf(candidate -> !candidate.local || !candidate.locale.getLanguage().equals(wanted.getLanguage()));
         this.lastWorking = lastWorking;
         this.wanted = wanted;
+    }
+
+    boolean isEmpty() {
+        return remaining.isEmpty();
     }
 
     /** Only reuse a previous success if it is still installed and local. */
     String next() {
         Candidate best = null;
         for (Candidate candidate : remaining) {
-            if (!candidate.local || !candidate.locale.getLanguage().equals(wanted.getLanguage())) continue;
             if (candidate.name.equals(lastWorking)) {
                 best = candidate;
                 break;

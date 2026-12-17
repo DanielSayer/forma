@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 /** {@link Speaker} backed by the device's text-to-speech engine, restricted to local voices. */
 final class AndroidSpeaker implements Speaker {
@@ -20,6 +21,7 @@ final class AndroidSpeaker implements Speaker {
 
     private final Context context;
     private final Handler main;
+    private final Function<TextToSpeech, Set<android.speech.tts.Voice>> catalogue;
     private TextToSpeech tts;
     private boolean ready;
     private int generation;
@@ -29,12 +31,18 @@ final class AndroidSpeaker implements Speaker {
     private Listener current;
     private boolean startedSpeaking;
     private Runnable retry;
+    private Runnable refresh;
     private String selected;
     private String lastWorking;
 
     AndroidSpeaker(Context context, Handler main) {
+        this(context, main, TextToSpeech::getVoices);
+    }
+
+    AndroidSpeaker(Context context, Handler main, Function<TextToSpeech, Set<android.speech.tts.Voice>> catalogue) {
         this.context = context.getApplicationContext();
         this.main = main;
+        this.catalogue = catalogue;
     }
 
     @Override
@@ -56,6 +64,8 @@ final class AndroidSpeaker implements Speaker {
 
     @Override
     public void stop() {
+        if (refresh != null) main.removeCallbacks(refresh);
+        refresh = null;
         pending = null;
         pendingText = null;
         current = null;
@@ -108,7 +118,11 @@ final class AndroidSpeaker implements Speaker {
             listener.failed(new VoiceError(VoiceError.INVALID, "That reply is too long to read aloud."));
             return;
         }
-        Set<android.speech.tts.Voice> voices = tts.getVoices();
+        findVoice(text, listener, true);
+    }
+
+    private void findVoice(String text, Listener listener, boolean allowRefresh) {
+        Set<android.speech.tts.Voice> voices = catalogue.apply(tts);
         Map<String, android.speech.tts.Voice> installed = new HashMap<>();
         List<LocalVoices.Candidate> candidates = new ArrayList<>();
         if (voices != null) {
@@ -120,6 +134,15 @@ final class AndroidSpeaker implements Speaker {
             }
         }
         LocalVoices choices = new LocalVoices(candidates, Locale.getDefault(), lastWorking);
+        // Google TTS can finish binding while it is still refreshing installed voice data.
+        if (allowRefresh && choices.isEmpty()) {
+            refresh = () -> {
+                refresh = null;
+                findVoice(text, listener, false);
+            };
+            main.postDelayed(refresh, 1000);
+            return;
+        }
         playNext(text, listener, installed, choices);
     }
 
