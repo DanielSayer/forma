@@ -398,3 +398,28 @@ describe("interactions with changing controls", () => {
     expect(result).toMatchObject({ behaved: true });
   });
 });
+
+test("an order log counts duplicate lines and clears every entry", () => {
+  const log = (clear: string) =>
+    ok({
+      name: "Orders",
+      state: { drinks: "", total: 0 },
+      view: [
+        ["text", "$drinks"],
+        ["text", "$total"],
+        ...["Tea", "Latte"].map((drink) => [
+          "button",
+          drink,
+          [
+            ["set", "drinks", ["concat", "$drinks", drink + "\n"]],
+            ["increment", "total", 1],
+          ],
+        ]),
+        ["button", "Clear", [["set", "drinks", clear]]],
+      ],
+    });
+  expect(score(runtime, find("coffee-orders"), log(""))).toMatchObject({ behaved: true });
+  expect(score(runtime, find("coffee-orders"), log("Latte"))).toMatchObject({
+    failed: "behaviour",
+  });
+});

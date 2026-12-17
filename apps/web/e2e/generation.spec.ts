@@ -80,3 +80,26 @@ test("a structured response displays a changing household total", async ({ page 
   await expect(app.getByText("Loads washed: 2")).toBeVisible();
   await expect(app.getByText("All done")).toBeVisible();
 });
+
+test("generated text keeps separate entries on separate lines after reload", async ({ page }) => {
+  const definition = {
+    name: "Orders",
+    state: { log: "" },
+    view: [
+      ["text", "$log"],
+      ["button", "Add", [["set", "log", ["concat", "$log", "Tea\n"]]]],
+    ],
+  };
+  await page.route("**/api/generate", (route) => route.fulfill({ json: { definition } }));
+  await page.goto("/");
+  await page.getByLabel("Prompt").fill("Record drink orders");
+  await page.getByLabel("Build app").click();
+  const app = page.getByRole("region", { name: / window$/ });
+  const add = app.getByRole("button", { name: "Add", exact: true });
+  await add.click();
+  await add.click();
+  await page.reload();
+  const log = app.locator(".contents-area p");
+  await expect(log).toBeVisible();
+  expect((await log.innerText()).trim()).toBe("Tea\nTea");
+});

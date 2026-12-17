@@ -130,9 +130,10 @@ export function drive(rt: Runtime, start: App, steps: Step[]): Outcome {
     }
     if ("count" in step) {
       const label = pattern(step.count);
-      const found = flatten(controls).filter(
-        (c) => (!step.kind || c.kind === step.kind) && label.test(c.label ?? ""),
-      ).length;
+      const found = flatten(controls)
+        .filter((c) => !step.kind || c.kind === step.kind)
+        .flatMap((c) => (c.kind === "text" ? (c.label?.split(/\r?\n/) ?? []) : [c.label ?? ""]))
+        .filter((line) => label.test(line)).length;
       return found === step.n ? undefined : `Expected ${step.n} /${step.count}/, found ${found}`;
     }
     if ("click" in step) {
