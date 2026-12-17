@@ -238,6 +238,10 @@ export function run(app: App, actions: Action[], scope: Scope = {}): App {
         if (Array.isArray(before)) delete checked[key];
         state[key] = arg;
         break;
+      case "clear":
+        delete checked[key];
+        state[key] = [];
+        break;
       case "toggle":
         if (key === "$item") {
           const { list, index } = scope;

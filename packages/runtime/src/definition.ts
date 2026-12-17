@@ -193,6 +193,10 @@ function parse(input: unknown, generated: boolean): Definition {
     for (const action of actions) {
       const [kind, k, arg, ...rest] = tuple(action);
       check(!rest.length, "Invalid action arguments");
+      if (kind === "clear") {
+        check(arg === undefined && Array.isArray(field(k)), "Clear needs a list and no value");
+        continue;
+      }
       if (recordActions.includes(kind)) {
         const columns = collection(k);
         if (kind === "delete") check(arg === undefined, "Delete takes no values");
