@@ -6,8 +6,10 @@ import android.os.Handler;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -25,6 +27,10 @@ final class AndroidSpeaker implements Speaker {
     private Listener pending;
     private String utterance;
     private Listener current;
+    private boolean startedSpeaking;
+    private Runnable retry;
+    private String selected;
+    private String lastWorking;
 
     AndroidSpeaker(Context context, Handler main) {
         this.context = context.getApplicationContext();
@@ -53,6 +59,7 @@ final class AndroidSpeaker implements Speaker {
         pending = null;
         pendingText = null;
         current = null;
+        retry = null;
         utterance = null;
         if (ready) tts.stop();
     }
@@ -62,6 +69,7 @@ final class AndroidSpeaker implements Speaker {
         stop();
         generation++;
         ready = false;
+        lastWorking = null;
         if (tts != null) tts.shutdown();
         tts = null;
     }
@@ -100,38 +108,57 @@ final class AndroidSpeaker implements Speaker {
             listener.failed(new VoiceError(VoiceError.INVALID, "That reply is too long to read aloud."));
             return;
         }
-        android.speech.tts.Voice voice = localVoice(Locale.getDefault());
-        if (voice == null) {
-            listener.failed(
-                new VoiceError(
-                    VoiceError.LANGUAGE,
-                    "No offline voice for " + Locale.getDefault().getDisplayLanguage() + ". Install one in " + TEXT_TO_SPEECH_SETTINGS + "."
-                )
-            );
-            return;
+        Set<android.speech.tts.Voice> voices = tts.getVoices();
+        Map<String, android.speech.tts.Voice> installed = new HashMap<>();
+        List<LocalVoices.Candidate> candidates = new ArrayList<>();
+        if (voices != null) {
+            for (android.speech.tts.Voice voice : voices) {
+                boolean local = !voice.isNetworkConnectionRequired()
+                    && !voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);
+                installed.put(voice.getName(), voice);
+                candidates.add(new LocalVoices.Candidate(voice.getName(), voice.getLocale(), local, voice.getQuality()));
+            }
         }
-        if (tts.setVoice(voice) != TextToSpeech.SUCCESS) {
-            listener.failed(speechFailed());
-            return;
-        }
-        String id = UUID.randomUUID().toString();
-        utterance = id;
-        current = listener;
-        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) finish(id, speechFailed());
+        LocalVoices choices = new LocalVoices(candidates, Locale.getDefault(), lastWorking);
+        playNext(text, listener, installed, choices);
     }
 
-    private android.speech.tts.Voice localVoice(Locale wanted) {
-        Set<android.speech.tts.Voice> voices = tts.getVoices();
-        if (voices == null) return null;
-        List<LocalVoices.Candidate> candidates = new ArrayList<>();
-        for (android.speech.tts.Voice voice : voices) {
-            boolean local =
-                !voice.isNetworkConnectionRequired() && !voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);
-            candidates.add(new LocalVoices.Candidate(voice.getName(), voice.getLocale(), local, voice.getQuality()));
+    private void playNext(String text, Listener listener, Map<String, android.speech.tts.Voice> installed, LocalVoices choices) {
+        String name;
+        while ((name = choices.next()) != null) {
+            if (tts.setVoice(installed.get(name)) != TextToSpeech.SUCCESS) continue;
+            String id = UUID.randomUUID().toString();
+            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) continue;
+            selected = name;
+            utterance = id;
+            current = listener;
+            startedSpeaking = false;
+            retry = () -> playNext(text, listener, installed, choices);
+            return;
         }
-        String name = LocalVoices.choose(candidates, wanted);
-        for (android.speech.tts.Voice voice : voices) if (voice.getName().equals(name)) return voice;
-        return null;
+        listener.failed(voiceUnavailable());
+    }
+
+    private void tryAlternate(String id) {
+        if (!id.equals(utterance)) return;
+        // Never replay a reply that may already have been heard.
+        if (startedSpeaking) {
+            finish(id, speechFailed());
+            return;
+        }
+        utterance = null;
+        current = null;
+        Runnable alternate = retry;
+        retry = null;
+        alternate.run();
+    }
+
+    private static VoiceError voiceUnavailable() {
+        return new VoiceError(
+            VoiceError.LANGUAGE,
+            "Android couldn't play an offline " + Locale.getDefault().getDisplayLanguage()
+                + " voice. Install or update voice data in " + TEXT_TO_SPEECH_SETTINGS + "."
+        );
     }
 
     private void finish(String id, VoiceError error) {
@@ -139,8 +166,11 @@ final class AndroidSpeaker implements Speaker {
         Listener listener = current;
         utterance = null;
         current = null;
-        if (error == null) listener.done();
-        else listener.failed(error);
+        retry = null;
+        if (error == null) {
+            lastWorking = selected;
+            listener.done();
+        } else listener.failed(error);
     }
 
     private static VoiceError speechFailed() {
@@ -150,7 +180,11 @@ final class AndroidSpeaker implements Speaker {
     private final class Progress extends UtteranceProgressListener {
 
         @Override
-        public void onStart(String id) {}
+        public void onStart(String id) {
+            main.post(() -> {
+                if (id.equals(utterance)) startedSpeaking = true;
+            });
+        }
 
         @Override
         public void onDone(String id) {
@@ -160,12 +194,12 @@ final class AndroidSpeaker implements Speaker {
         @Override
         @SuppressWarnings("deprecation")
         public void onError(String id) {
-            main.post(() -> finish(id, speechFailed()));
+            main.post(() -> tryAlternate(id));
         }
 
         @Override
         public void onError(String id, int code) {
-            main.post(() -> finish(id, speechFailed()));
+            main.post(() -> tryAlternate(id));
         }
     }
 }

@@ -9,6 +9,29 @@ import org.junit.Test;
 
 public class LocalVoicesTest {
 
+    @Test
+    public void failedVoiceCanBeSkippedWithoutSwitchingToNetworkSpeech() {
+        LocalVoices voices = new LocalVoices(Arrays.asList(
+            new LocalVoices.Candidate("broken", Locale.US, true, 500),
+            new LocalVoices.Candidate("online", Locale.US, false, 500),
+            new LocalVoices.Candidate("other", Locale.UK, true, 300)
+        ), Locale.US, "online");
+        assertEquals("broken", voices.next());
+        assertEquals("other", voices.next());
+        assertNull(voices.next());
+    }
+
+    @Test
+    public void successfulFallbackIsTriedFirstOnTheNextReply() {
+        LocalVoices voices = new LocalVoices(Arrays.asList(
+            new LocalVoices.Candidate("broken", Locale.US, true, 500),
+            new LocalVoices.Candidate("working", Locale.US, true, 300)
+        ), Locale.US, "working");
+        assertEquals("working", voices.next());
+        assertEquals("broken", voices.next());
+        assertNull(voices.next());
+    }
+
     private static final Locale BRITISH = Locale.UK;
 
     @Test

@@ -1,5 +1,6 @@
 package app.forma.launcher.voice;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -21,16 +22,34 @@ final class LocalVoices {
         }
     }
 
-    private LocalVoices() {}
+    private final List<Candidate> remaining;
+    private final Locale wanted;
+    private final String lastWorking;
 
-    /** The best local voice for {@code wanted}'s language, preferring its country, or null. */
-    static String choose(List<Candidate> candidates, Locale wanted) {
+    LocalVoices(List<Candidate> candidates, Locale wanted, String lastWorking) {
+        this.remaining = new ArrayList<>(candidates);
+        this.lastWorking = lastWorking;
+        this.wanted = wanted;
+    }
+
+    /** Only reuse a previous success if it is still installed and local. */
+    String next() {
         Candidate best = null;
-        for (Candidate candidate : candidates) {
+        for (Candidate candidate : remaining) {
             if (!candidate.local || !candidate.locale.getLanguage().equals(wanted.getLanguage())) continue;
+            if (candidate.name.equals(lastWorking)) {
+                best = candidate;
+                break;
+            }
             if (best == null || better(candidate, best, wanted)) best = candidate;
         }
-        return best == null ? null : best.name;
+        if (best == null) return null;
+        remaining.remove(best);
+        return best.name;
+    }
+
+    static String choose(List<Candidate> candidates, Locale wanted) {
+        return new LocalVoices(candidates, wanted, null).next();
     }
 
     private static boolean better(Candidate a, Candidate b, Locale wanted) {
