@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { suite } from "./cases/index.ts";
 import { revision, start } from "./src/endpoint.ts";
-import { table, write, type Meta } from "./src/report.ts";
+import { write, type Meta } from "./src/report.ts";
 import { score } from "./src/score.ts";
 import type { Attempt } from "./src/types.ts";
 
@@ -59,4 +59,4 @@ writeFileSync(
 );
 const updated = { ...meta, rescoredAt: new Date().toISOString(), rescoredWith: current };
 writeFileSync(join(dir, "meta.json"), JSON.stringify(updated, null, 2));
-console.log(table(write(dir, updated, rescored)));
+console.log(write(dir, updated, rescored));

@@ -1,7 +1,8 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { summarise, type Summary } from "./stats.ts";
-import type { Attempt } from "./types.ts";
+import type { Abort, Attempt } from "./types.ts";
+import { describeUsage, usage, type Rates } from "./usage.ts";
 
 export type Groups = Record<string, Summary>;
 
@@ -94,14 +95,32 @@ export type Meta = {
   commit: string;
   sources: string;
   dirty: boolean;
+  // Absent from reports written before these fields existed.
+  rates?: Rates;
+  abort?: Abort;
   [key: string]: unknown;
 };
 
+function stopped(abort: Abort, excluded: number): string {
+  const trial = `${abort.case} repeat ${abort.repeat}`;
+  const kept = excluded
+    ? `, excluding ${excluded} earlier attempt${excluded === 1 ? "" : "s"}`
+    : "";
+  return `**Aborted** after ${abort.requests} requests (${abort.kind}): ${abort.reason.split("\n")[0]} Results are partial. The unfinished trial ${trial} is left out of the rates${kept}.`;
+}
+
 export function write(out: string, meta: Meta, attempts: Attempt[]) {
-  const groups = group(attempts);
-  writeFileSync(join(out, "summary.json"), JSON.stringify({ meta, groups }, null, 2));
+  const { abort } = meta;
+  // A trial cut short before its retries ran would understate validity within retries.
+  const unfinished = (a: Attempt) => a.case === abort?.case && a.repeat === abort.repeat;
+  const finished = abort ? attempts.filter((a) => !unfinished(a)) : attempts;
+  const groups = group(finished);
+  // The aborting request left no attempt but was still sent. A limit abort sent nothing.
+  const spent = usage(attempts, meta.rates, abort && abort.kind !== "limit" ? [abort] : []);
+  writeFileSync(join(out, "summary.json"), JSON.stringify({ meta, groups, usage: spent }, null, 2));
   const heading = `${meta.provider} ${meta.model} at ${meta.commit.slice(0, 7)} (sources ${meta.sources}${meta.dirty ? ", dirty" : ""})`;
-  const markdown = `# Evaluation ${meta.runId}\n\n${heading}\n\n${table(groups)}\n\n${cases(attempts)}\n`;
+  const notice = abort ? `${stopped(abort, attempts.length - finished.length)}\n\n` : "";
+  const markdown = `# Evaluation ${meta.runId}\n\n${heading}\n\n${notice}${table(groups)}\n\n${describeUsage(spent)}\n\n${cases(finished)}\n`;
   writeFileSync(join(out, "summary.md"), markdown);
-  return groups;
+  return `${table(groups)}\n\n${describeUsage(spent)}`;
 }
