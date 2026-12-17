@@ -1,3 +1,4 @@
+import { reviseDefaults, type Shape } from "../../packages/runtime/src/defaults.ts";
 import { drive, type Runtime } from "./drive.ts";
 import type { Case, Reply, Score } from "./types.ts";
 
@@ -40,9 +41,14 @@ export function score(
   } catch (e) {
     return { valid: false, failed: "structure", reason: (e as Error).message };
   }
+  // Mirrors the library edit. Seeds mark changed fields by giving them non-default values,
+  // so an empty touched list leaves every such value alone.
+  const seed = test.seed;
+  const state =
+    seed && reviseDefaults(seed.definition as Shape, definition as Shape, seed.state, []);
   let app;
   try {
-    app = rt.openApp(definition, test.seed?.state, test.seed?.checked);
+    app = rt.openApp(definition, state, seed?.checked);
   } catch (e) {
     return { valid: false, failed: "semantic", reason: (e as Error).message };
   }
