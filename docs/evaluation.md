@@ -52,22 +52,32 @@ The server converts OpenAI responses to runtime tuples. The harness saves both t
 
 ## Running
 
-Install dependencies with `pnpm install`. The default uses the OpenAI API key configured in `apps/web/.env.local`. Each example below makes billed requests. Start with a small sample.
+Install dependencies with `pnpm install`. The default uses the OpenAI API key configured in `apps/web/.env.local`. Preview the worst-case request count with `--dry-run`. Paid runs require both `--allow-paid` and a positive `--max-requests` covering every case, repeat and possible retry. This caps calls only. Output tokens and the final bill can vary.
 
 ```sh
+# Preview the full suite without credentials or billing
+node eval/run.ts --split all --dry-run
+
+# Full first-pass baseline, including capability gaps
+node eval/run.ts --split all --allow-paid --max-requests 68
+
 # Small dev sample, one repeat, one retry
-node eval/run.ts --allow-paid --split dev --limit 8 --retries 1
+node eval/run.ts --allow-paid --split dev --limit 8 --retries 1 --max-requests 16
 
 # Full suite with repeats, refusing to run if HEAD has moved
-node eval/run.ts --allow-paid --split all --repeats 3 --expect-commit <sha>
+node eval/run.ts --allow-paid --split all --repeats 3 --max-requests 204 --expect-commit <sha>
 
 # Specific cases
-node eval/run.ts --allow-paid --cases water-goal,edit-win-by-ten
+node eval/run.ts --allow-paid --cases water-goal,edit-win-by-ten --max-requests 2
 ```
 
 Results go to `eval/results/<run>/`, which is ignored by git: `meta.json`, `attempts.jsonl` with one line per attempt including raw output, `summary.json` and `summary.md`. Every request counts towards the run. There is no warm-up call.
 
 The runner refuses to run if measured files are dirty unless you pass `--allow-dirty`. OpenAI and ChatGPT runs require `--allow-paid` because they are billed or use plan limits. To use a ChatGPT plan, supply `--provider chatgpt` with `--model` and the browser's session handle in the `FORMA_EVAL_SESSION` environment variable, which keeps it out of argv and shell history.
+
+For an API estimate, supply both `--input-usd-per-mtok` and `--output-usd-per-mtok` with current USD prices per million tokens. Check the [provider rates](https://developers.openai.com/api/docs/pricing) for the model and tier before running. Estimates count reported tokens at the supplied rates, omit cache discounts and flag missing usage. They cannot establish the actual bill. Subscription runs omit cost estimates.
+
+Credentials, model access, quota and rate limit failures stop generation. The command exits unsuccessfully and saves partial results. The unfinished trial is excluded from success rates. Its calls still count towards usage. Check the abort reason before spending more.
 
 ### Measuring a fixed revision
 
@@ -78,7 +88,7 @@ mkdir ../forma-74404b1
 git archive 74404b1 -o ../forma-74404b1/base.tar
 tar -xf ../forma-74404b1/base.tar -C ../forma-74404b1
 cd ../forma-74404b1 && pnpm install --offline --frozen-lockfile && cd -
-node eval/run.ts --allow-paid --repo ../forma-74404b1 --commit 74404b1 --split dev --limit 8 --out eval/baselines/74404b1-<model>-sample
+node eval/run.ts --allow-paid --repo ../forma-74404b1 --commit 74404b1 --split dev --limit 8 --max-requests 8 --out eval/baselines/74404b1-<model>-sample
 ```
 
 `--commit` labels a snapshot without git metadata. For a clone, use `--expect-commit 74404b1` instead. To check the case suite against that revision's runtime, run the tests with `FORMA_EVAL_RUNTIME=../forma-74404b1/packages/runtime/src`.
