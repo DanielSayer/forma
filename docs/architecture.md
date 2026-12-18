@@ -59,3 +59,7 @@ An optional schedule repeats an action list at a whole-second interval from 1 to
 | AI | Provider abstraction, prioritising official ChatGPT subscription access if eligible |
 | Tooling | pnpm workspaces, Oxlint, Oxfmt |
 | Testing | Vitest, Playwright |
+
+## Connected readings
+
+The [data source guide](data-sources.md) covers the read-only connector registry, shared snapshots, dashboard bindings and account setup.
