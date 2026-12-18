@@ -1,3 +1,4 @@
+import { dashboard, type Dashboard } from "./dashboard";
 import { z } from "zod";
 import {
   columnType,
@@ -20,6 +21,7 @@ const identifier = z
 const key = identifier.refine((k) => !["item", "index"].includes(k));
 const column = identifier.refine((k) => k !== "id");
 const base = z.strictObject({
+  dashboard: dashboard.optional(),
   name: z.string().trim().min(1).max(80),
   state: z.record(key, value),
   view: z.array(z.unknown()).min(1),
@@ -49,6 +51,7 @@ export type Fields = Record<string, Expr>;
 export type Action = [string, string, (Expr | Fields)?];
 export type View = [string, ...unknown[]];
 export type Definition = {
+  dashboard?: Dashboard;
   name: string;
   state: State;
   view: View[];
