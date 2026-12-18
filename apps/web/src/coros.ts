@@ -7,6 +7,7 @@ async function post<T>(path: string, body: unknown = {}): Promise<T> {
     body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
+  if (response.status === 401) throw Error("Connect COROS in Settings to see your runs.");
   if (!response.ok) throw new Error(data.error ?? "COROS is unavailable");
   return data as T;
 }

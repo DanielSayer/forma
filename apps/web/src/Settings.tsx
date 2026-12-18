@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Connections } from "./Connections";
 import { Panel } from "./Panel";
 import { CodeXml } from "lucide-react";
 
@@ -28,6 +29,7 @@ export function Settings({
   return (
     <Panel title="Settings" trigger={trigger} className="settings-panel">
       {provider}
+      <Connections />
       <label className="toggle">
         <CodeXml aria-hidden="true" />
         <span>

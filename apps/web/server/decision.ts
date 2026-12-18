@@ -1,5 +1,5 @@
 import { zodTextFormat } from "openai/helpers/zod";
-import { dashboard } from "@forma/runtime";
+import { dashboard } from "../../../packages/runtime/src/dashboard.ts";
 import { z } from "zod";
 
 const id = z.string().min(1).max(100);

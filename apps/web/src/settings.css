@@ -288,3 +288,9 @@ aside pre {
     height: 36px;
   }
 }
+.source-connection p {
+  margin-bottom: 12px;
+}
+.source-connection {
+  margin-bottom: 20px;
+}

@@ -23,6 +23,7 @@ import { loadLibrary, saveLibrary, type Library } from "./library";
 import { parseCommand, type Command } from "./commands";
 import { respond, respondToVoice } from "./requests";
 import { generateTool, runAgent, type Outcome, type Turn } from "./agent";
+import { connections, sources } from "./connectors";
 import { sourcePlan } from "./sourcePlan";
 import { useVoice } from "./useVoice";
 import type { Context } from "./context";
@@ -72,6 +73,37 @@ export function Prototype() {
   const [drawer, setDrawer] = useState(false);
   const [arranging, setArranging] = useState(false);
   const [notice, setNotice] = useState("");
+  const [connectionVersion, setConnectionVersion] = useState(0);
+  useEffect(() => {
+    const url = new URL(location.href);
+    for (const connection of connections) {
+      const result = url.searchParams.get(connection.id);
+      if (!result) continue;
+      setNotice(
+        connection.name +
+          (result === "connected" ? " connected." : " could not connect. Try again in Settings."),
+      );
+      url.searchParams.delete(connection.id);
+      historyReplace(url);
+    }
+    function historyReplace(url: URL) {
+      window.history.replaceState(window.history.state, "", url);
+    }
+    function reset() {
+      sources.clear();
+      setNotice("");
+      setConnectionVersion((v) => v + 1);
+    }
+    function storage(event: StorageEvent) {
+      if (event.key === "forma.sourceChange") reset();
+    }
+    window.addEventListener("storage", storage);
+    window.addEventListener("forma.sourceChange", reset);
+    return () => {
+      window.removeEventListener("storage", storage);
+      window.removeEventListener("forma.sourceChange", reset);
+    };
+  }, []);
   const [prompt, setPrompt] = useState("");
   const [result, setResult] = useState<Result & { id: string }>();
   const [busy, setBusy] = useState(false);
@@ -416,6 +448,7 @@ export function Prototype() {
           <>
             <fieldset disabled={busy} className="os-desktop">
               <Home
+                key={connectionVersion}
                 library={library}
                 now={now}
                 arranging={arranging}
@@ -425,7 +458,7 @@ export function Prototype() {
             </fieldset>
             {windows.map(({ frame, entry, layer }) => (
               <AppWindow
-                key={entry.id}
+                key={entry.id + ":" + connectionVersion}
                 entry={entry}
                 frame={frame}
                 layer={layer + 10}

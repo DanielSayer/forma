@@ -1,0 +1,79 @@
+.readings {
+  display: grid;
+  gap: 14px;
+  font-size: 14px;
+  color: #536160;
+  font-variant-numeric: tabular-nums;
+}
+.readings section + section {
+  border-top: 1px solid #e6eae9;
+  padding-top: 12px;
+}
+.readings strong,
+.readings b {
+  color: #182f2b;
+}
+.readings small {
+  color: #944a12;
+}
+.readings .measure,
+.readings .series,
+.readings footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.readings .measure strong {
+  font-size: 1.35em;
+  letter-spacing: -0.035em;
+}
+.readings section:first-child .measure strong {
+  font-size: 2.2em;
+  line-height: 1.1;
+}
+.readings .target {
+  display: grid;
+  gap: 6px;
+  flex-basis: 100%;
+  font-size: 13px;
+}
+.readings progress {
+  background: #e5efeb;
+  height: 7px;
+}
+.readings progress::-webkit-progress-bar {
+  background: #e5efeb;
+}
+.readings progress::-webkit-progress-value {
+  background: #297761;
+}
+.readings .series {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.readings .series progress {
+  flex: 1;
+}
+.readings .series strong {
+  min-width: 5em;
+  text-align: right;
+}
+.readings footer {
+  font-size: 12px;
+  color: #58676a;
+}
+.readings footer button {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 40px;
+  background: #edf4ef;
+  color: #205a49;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.readings footer button:hover {
+  background: #dbe9e1;
+}

@@ -1,3 +1,4 @@
+import { Dashboard } from "./Dashboard";
 import { checkmarks } from "./checkmarks";
 import { openApp, render, run, type App, type Control } from "@forma/runtime";
 import { Check, Plus } from "lucide-react";
@@ -149,7 +150,15 @@ export function Preview({
         )}
         {expand}
       </div>
-      <div className="stack contents-area">{controls.map(control)}</div>
+      <div className="stack contents-area">
+        {app.definition.dashboard && (
+          <Dashboard
+            key={JSON.stringify(app.definition.dashboard)}
+            bindings={app.definition.dashboard}
+          />
+        )}
+        {controls.map(control)}
+      </div>
     </section>
   );
 }
