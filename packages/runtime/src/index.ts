@@ -4,4 +4,4 @@ export type { App, State, Definition, Action, Expr, Fields, Value, View } from "
 export type { Collections, ColumnType, Columns, Row, Scalar } from "./records";
 export { reviseDefaults } from "./defaults";
 export { openEditedApp } from "./listEdits";
-export { dashboard, isWeather, type Dashboard } from "./dashboard";
+export { dashboard, measure, type Binding, type DataRow, type Dashboard } from "./dashboard";

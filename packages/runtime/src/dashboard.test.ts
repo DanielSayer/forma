@@ -1,28 +1,37 @@
 import { expect, test } from "vitest";
-import { openApp } from "./index";
+import { openApp, measure, type Binding } from "./index";
 
-const data = {
-  fields: ["distance", "remaining", "hours"],
-  goalKm: 40,
-  place: "Brisbane",
-  startHour: 5,
-  endHour: 7,
+const binding: Binding = {
+  source: "energy",
+  parameters: [{ key: "meter", value: "house" }],
+  field: "kWh",
+  operation: "sum",
+  groupBy: "room",
+  label: "Usage",
+  goal: null,
 };
 function open(dashboard: unknown) {
-  return openApp({ name: "Morning", state: {}, view: [["heading", "Morning"]], dashboard });
+  return openApp({ name: "Power", state: {}, view: [["heading", "Power"]], dashboard });
 }
-test("a mixed dashboard reopens with the same bindings and no readings in app state", () => {
-  const app = open(data);
-  expect(openApp(JSON.parse(JSON.stringify(app.definition))).definition.dashboard).toEqual(data);
+test("a saved binding groups readings without saving them as app state", () => {
+  const app = open([binding]);
+  const [metric] = openApp(JSON.parse(JSON.stringify(app.definition))).definition.dashboard!;
+  expect(
+    measure(metric, [
+      { room: "Study", kWh: 2 },
+      { room: "Kitchen", kWh: 1 },
+      { room: "Study", kWh: 3 },
+    ]),
+  ).toEqual([
+    { label: "Study", value: 5 },
+    { label: "Kitchen", value: 1 },
+  ]);
   expect(app.state).toEqual({});
 });
-test.each([
-  { fields: ["url"] },
-  { place: null },
-  { goalKm: null },
-  { endHour: 4 },
-  { fields: ["hours", "hours"] },
-  { url: "https://example.org" },
-])("rejects unsafe or incomplete bindings %j", (patch) => {
-  expect(() => open({ ...data, ...patch })).toThrow();
+test("distinguish empty measurements from zero and reject unsupported operations", () => {
+  const metric = { ...binding, groupBy: null };
+  expect(measure({ ...metric, operation: "mean" }, [])[0].value).toBeNull();
+  expect(measure(metric, [])[0].value).toBe(0);
+  expect(() => open([{ ...binding, operation: "post" }])).toThrow();
+  expect(() => open([{ ...binding, source: "https://example.org" }])).toThrow();
 });
