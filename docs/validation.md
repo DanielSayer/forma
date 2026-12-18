@@ -4,7 +4,7 @@ The order below reflects the initial development priorities. The [first browser 
 
 ## 1. Can the runtime support useful tools?
 
-Start with a single application in a desktop browser and typed requests standing in for speech. Generate the interface and behaviour together from primitives. Use the [product examples](product.md) to test creation, everyday actions, changes to behaviour and recovery after a restart. Check that failed edits leave the last working version and its data intact.
+Start with a single application on the Android emulator and test typed requests and speech. Generate the interface and behaviour together from primitives. Use the [product examples](product.md) to test creation, everyday actions, changes to behaviour and recovery after a restart. Check that failed edits leave the last working version and its data intact.
 
 Try unrelated requests without adding templates or prompt-specific branches. Inspect the definition, live state and inference measurements. Defer the launcher home screen, Android, speech, external tools and arbitrary code execution.
 
@@ -41,7 +41,8 @@ Test app relaunch before making Forma the default. Once selected, Android can br
 
 Verify official authentication and eligible inference on the intended device and distribution model. Test a real generation request, usage limits and revocation. Decide how account permissions should work on a shared device. Keep provider choice independent of the runtime.
 
-The browser prototype includes a local OAuth callback test with a signed fixture and simulated token, key and model endpoints. Restart tests exercise encrypted storage, concurrent refresh, token rotation, temporary outages and revocation using fixture credentials. The Responses tests simulate upstream events. Live account eligibility, structured output acceptance and generation speed remain unverified. For a first run, connect a plan, generate a list, add an entry, request a count and check the entry survives. Record model, latency, tokens and any rejected definitions. Restart Vite on the same host and port, reopen Forma in the same browser profile and verify the selected model can generate an edit without another sign-in. Disconnect and verify that new plan requests require sign-in while existing controls still work.
+Use the [Android verification steps](android.md) for account connection, generation, relaunch and disconnect checks.
+
 
 ## 5. Which integrations add value?
 

@@ -12,11 +12,11 @@ These guidelines apply across the repository. Read the [Forma North Star](docs/n
 
 - Every new or changed behaviour needs tests. For a bug fix, reproduce the failure with a regression test and verify it passes after the fix.
 - Identify the failure each test would catch. Assert observable outcomes through a public interface or the UI. A refactor that preserves behaviour should leave the test passing.
-- Use Vitest for logic and integration tests. Use Playwright for browser interactions where rendering, navigation or reloads matter.
+- Use Vitest for logic and integration tests. Use Android instrumentation and the installed launcher on an Android emulator for UI, navigation and restart checks. The desktop browser prototype has been retired.
 - In integration tests, run the real components whose interaction you want to verify. Substitute only boundaries that need isolation, such as a remote AI provider. If the test mostly checks calls between mocks, rethink what it proves.
 - For example, to test persistence, record a score, change the winning rule, reload and verify the score and new rule both survive. Checking that a mocked save function ran would miss data loss.
 - Skip tests that exist only to increase coverage. Prefer a small set of meaningful cases covering normal use, important edge cases and failures.
-- Run `pnpm check` before handing off code changes. Run `pnpm test:e2e` for browser changes. Report any checks you couldn't run.
+- Run `pnpm check` before handing off code changes. Run `pnpm test:e2e` on the target Android emulator for launcher changes. Report any checks you couldn't run.
 
 ## File size and complexity
 

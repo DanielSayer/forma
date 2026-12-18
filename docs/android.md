@@ -1,6 +1,6 @@
 # Android launcher
 
-The debug APK bundles the same React UI as the browser prototype and runs it in a Capacitor WebView. It never loads UI from a server.
+The debug APK bundles the React launcher and runs it in a Capacitor WebView. It never loads UI from a server.
 
 - **App ID** `app.forma.launcher`
 - **APK** `apps/web/android/app/build/outputs/apk/debug/app-debug.apk`
@@ -36,7 +36,7 @@ Forma reads replies using installed offline voices in the device language. If An
 
 ## Create and edit on the tablet
 
-Ask for something new on the tablet. If no account is connected, the assistant offers **Continue with ChatGPT** and runs the request once sign-in completes. To choose a provider or model, open **Settings** from the gear in the status bar. Set up access on the tablet even if you already connected Forma in a desktop browser. The computer can be switched off after installation.
+Ask for something new on the tablet. If no account is connected, the assistant offers **Continue with ChatGPT** and runs the request once sign-in completes. To choose a provider or model, open **Settings** from the gear in the status bar. Set up access on the tablet. The computer can be switched off after installation.
 
 - **ChatGPT plan** opens the tablet browser for [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source). Approve plan access if eligible, then return to Forma. The sign-in callback runs on the tablet itself.
 - **OpenAI API** uses separate API billing. Only use a personal key on a device you control. Anyone who can use the launcher can spend against the connected account. [OpenAI advises against deploying API keys in mobile apps](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety). Never distribute an APK with a key or share a developer credential across installations.
@@ -47,7 +47,7 @@ The agent sends transcripts or typed requests, recent turns, local time, app nam
 
 ## Verify the installation
 
-1. Stop Vite and remove any old port forwarding. Open the launcher and check an existing widget.
+1. Run `pnpm test:e2e` on the target emulator. Open the launcher and check an existing widget.
 2. Connect an account on the tablet. Ask for a counter, tap its button and pin it to Home. Ask for an edit and check that the count survives.
 3. Disconnect the account. Check that new generation requires setup and that the pinned counter still works.
 4. While connected, close an unpinned tracker, focus another app and ask for the tracker's current count. Check the answer and that focus stays put. Ask for a new tool and verify the original app keeps its data and revision.

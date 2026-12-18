@@ -4,7 +4,7 @@ Phase 1 of the [validation plan](validation.md#2-can-a-model-create-them-quickly
 
 ## What runs
 
-`eval/run.ts` starts the target checkout's own Vite dev server and posts each prompt to `/api/generate` with the same origin checks, prompt, provider settings and decoding the browser uses. It loads that checkout's `@forma/runtime` through Vite and scores responses with it. Nothing in the generation path is mocked or copied, so the harness can measure any revision passed with `--repo`.
+`eval/run.ts` starts a headless evaluation endpoint and posts each prompt to `/api/generate` with the same origin checks, prompt, provider settings and decoding used for generation. It loads that checkout's `@forma/runtime` through Vite and scores responses with it. Nothing in the generation path is mocked or copied, so the harness can measure any revision passed with `--repo`.
 
 Each run records the commit, whether measured files are dirty, and a hash of `apps/web/generator.ts`, `apps/web/server/*.ts` and `packages/runtime/src/*.ts`. Compare runs by that hash, not by date.
 
@@ -13,7 +13,7 @@ Each run records the commit, whether measured files are dirty, and a hash of `ap
 `eval/cases/` holds 68 cases with 47 development requests and 21 held out. Of these, 19 are edits and 4 are capability gaps.
 
 - **Create** cases are realistic household requests: trackers, scoreboards, lists, checklists, rotations, simple calculators and logs.
-- **Edit** cases start from a hand-written seed app in `seeds.ts` whose live values differ from its defaults. The harness sends the compiled definition, as the browser does, then installs the result over the seed's live state. They include the product examples "Show how many items are on the list", "Actually, we need to win by ten" and "Keep a leaderboard across games".
+- **Edit** cases start from a hand-written seed app in `seeds.ts` whose live values differ from its defaults. The harness sends the compiled definition, as the launcher does, then installs the result over the seed's live state. They include the product examples "Show how many items are on the list", "Actually, we need to win by ten" and "Keep a leaderboard across games".
 - **Gap** cases ask for something the runtime does not support yet, such as randomness, changing live values by prompt or counting checked rows. They are reported separately and never count toward headline rates.
 
 The evaluator can click buttons, fill inputs, tick checkboxes, advance scheduled actions in simulated seconds and check visible text, progress or chart data. Locators are case-insensitive regular expressions over labels, so they do not depend on the state keys a model chooses. `in` scopes a step to the smallest container whose text matches, such as one team's row. Numbers use `num()` so `3` does not match `+3` or `13`.
@@ -81,21 +81,7 @@ Credentials, model access, quota and rate limit failures stop generation. The co
 
 ## Rendered conversations
 
-Install Chromium with `pnpm --filter @forma/web exec playwright install chromium`. Run from the repository root.
-
-```sh
-# No external calls. Exercises the runner and UI with simulated replies.
-node apps/web/scripts/evaluate.ts --fixture
-
-# Billed OpenAI API. One shared cap for both scenarios and all repeats.
-node apps/web/scripts/evaluate.ts --allow-paid --max-requests 32
-```
-
-The live command requires a clean checkout and uses the browser's API configuration. The same optional price flags apply. Each command has its own limit. For a 100-call allowance, reserve 68 calls for generation and 32 for conversations. Stop after an access or quota error in either run.
-
-Each scenario starts in a fresh 1024 ? 600 Chromium context. A scoreboard and a packing list test creation, touch, live actions, questions, edits, reload and unsupported requests. The scoreboard adds ambiguity and a win-by-two finish. An unsuccessful turn stops its scenario. The runner tries the other scenario unless it runs out of calls or detects a provider access or quota error. Use `--repeats N` for independent trials.
-
-See `eval/results/conversation-<time>/` for metadata, `turns.jsonl` and `summary.json`. Each turn records the visible app text, reply, model calls, token counts when reported and time from pressing Enter until the prompt settles on a rendered frame. Verification taps and reloads happen after timing. Latency summaries use successful turns only. A missing later turn was never exercised. Review the text on failures because a different layout or a valid paraphrase can fool these checks. Fixture timings include no inference and are unsuitable for performance comparisons.
+Use the installed launcher on the Android emulator for interaction checks. The historical Chromium conversation baselines predate the Android-only workflow.
 
 ## Generation workflow
 

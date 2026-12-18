@@ -42,7 +42,7 @@ Use the connected agent to understand conversation across the household. The foc
 4. "Actually, win by ten." Preserve the scores. At 100 against 95 the game must continue. At 105 against 95 it should finish.
 5. Pin to Home, restart the device and ask for the score. Start a new game and keep a leaderboard across games.
 
-This is the destination. Deliver it in small working steps. Repeat the core loop with an unrelated tool to catch accidental specialisation. A browser reload is useful evidence for the prototype. Verify device restart separately.
+This is the destination. Deliver it in small working steps. Repeat the core loop with an unrelated tool to catch accidental specialisation. Verify launcher relaunch and device restart separately on Android.
 
 ## What to build next
 
