@@ -2,7 +2,6 @@ import { fetchWeather } from "./weather";
 import { fetchRuns, connectCoros, disconnectCoros, corosConnected } from "./coros";
 import { dateRange, periods } from "./periods";
 import { Sources, type Source } from "./dataSources";
-import { onDevice } from "./device";
 
 const numeric = (unit: string) => ({ type: "number" as const, unit });
 const text = { type: "text" as const };
@@ -79,15 +78,13 @@ const runs: Source = {
     return fetchRuns(dateRange(period));
   },
 };
-export const sources = new Sources({ forecast, hourly, ...(!onDevice && { runs }) });
-export const connections = onDevice
-  ? []
-  : [
-      {
-        id: "coros",
-        name: runs.name,
-        connect: connectCoros,
-        disconnect: disconnectCoros,
-        connected: corosConnected,
-      },
-    ];
+export const sources = new Sources({ forecast, hourly, runs });
+export const connections = [
+  {
+    id: "coros",
+    name: runs.name,
+    connect: connectCoros,
+    disconnect: disconnectCoros,
+    connected: corosConnected,
+  },
+];

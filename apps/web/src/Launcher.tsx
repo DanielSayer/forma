@@ -23,7 +23,7 @@ import { loadLibrary, saveLibrary, type Library } from "./library";
 import { parseCommand, type Command } from "./commands";
 import { respond, respondToVoice } from "./requests";
 import { generateTool, runAgent, type Outcome, type Turn } from "./agent";
-import { connections, sources } from "./connectors";
+import { sources } from "./connectors";
 import { sourcePlan } from "./sourcePlan";
 import { useVoice } from "./useVoice";
 import type { Context } from "./context";
@@ -37,7 +37,7 @@ import { Notifications } from "./Notifications";
 import { Settings, useDeveloperMode } from "./Settings";
 import { StatusBar, useNow } from "./StatusBar";
 import { useSchedules } from "./useSchedules";
-import { useProvider } from "./Provider";
+import { useNativeProvider as useProvider } from "./NativeProvider";
 import { homeEvent } from "./device";
 import * as layout from "./windows";
 import "./desktop.css";
@@ -60,7 +60,7 @@ const suggestions = [
   },
 ];
 
-export function Prototype() {
+export function Launcher() {
   const source = useProvider();
   const now = useNow();
   const [developer, setDeveloper] = useDeveloperMode();
@@ -75,29 +75,13 @@ export function Prototype() {
   const [notice, setNotice] = useState("");
   const [connectionVersion, setConnectionVersion] = useState(0);
   useEffect(() => {
-    const url = new URL(location.href);
-    for (const connection of connections) {
-      const result = url.searchParams.get(connection.id);
-      if (!result) continue;
-      setNotice(
-        connection.name +
-          (result === "connected" ? " connected." : " could not connect. Try again in Settings."),
-      );
-      url.searchParams.delete(connection.id);
-      window.history.replaceState(window.history.state, "", url);
-    }
     function reset() {
       sources.clear();
       setNotice("");
       setConnectionVersion((v) => v + 1);
     }
-    function storage(event: StorageEvent) {
-      if (event.key === "forma.sourceChange") reset();
-    }
-    window.addEventListener("storage", storage);
     window.addEventListener("forma.sourceChange", reset);
     return () => {
-      window.removeEventListener("storage", storage);
       window.removeEventListener("forma.sourceChange", reset);
     };
   }, []);

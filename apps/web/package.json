@@ -3,11 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
     "android:sync": "node scripts/android.ts",
     "android:apk": "node scripts/android.ts --apk",
-    "build": "vite build",
-    "test:e2e": "playwright test"
+    "build": "vite build --mode android",
+    "test:e2e": "node scripts/android.ts --device",
+    "test:android": "node scripts/android.ts --unit"
   },
   "dependencies": {
     "@capacitor/android": "9.2.0",
@@ -34,7 +34,6 @@
   },
   "devDependencies": {
     "@capacitor/cli": "9.2.0",
-    "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/proper-lockfile": "^4.1.4",
     "@types/react": "^19.3.3",

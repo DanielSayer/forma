@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @forma/web dev",
     "android:sync": "pnpm --filter @forma/web android:sync",
     "android:apk": "pnpm --filter @forma/web android:apk",
     "build": "pnpm typecheck && pnpm --filter @forma/web build",
@@ -12,7 +11,7 @@
     "format": "oxfmt --write .",
     "test": "vitest run --passWithNoTests",
     "test:e2e": "pnpm --filter @forma/web test:e2e",
-    "check": "oxfmt --check . && pnpm lint && pnpm test && pnpm build"
+    "check": "oxfmt --check . && pnpm lint && pnpm test && pnpm build && pnpm --filter @forma/web test:android"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -59,9 +59,13 @@ export async function start(repo: string): Promise<Endpoint> {
   const web = resolve(repo, "apps/web");
   const require = createRequire(join(web, "package.json"));
   const vite: Vite = await import(pathToFileURL(require.resolve("vite")).href);
+  // Only the headless evaluation harness loads the local generation middleware.
+  const { generator } = await import(pathToFileURL(join(web, "generator.ts")).href);
   const server = await vite.createServer({
+    appType: "custom",
+    plugins: [generator()],
     root: web,
-    configFile: join(web, "vite.config.ts"),
+    configFile: false,
     logLevel: "error",
     server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false, watch: null },
   });

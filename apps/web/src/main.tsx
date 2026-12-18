@@ -1,10 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { Prototype } from "./Prototype";
+import { Launcher } from "./Launcher";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Prototype />
+    <Launcher />
   </StrictMode>,
 );

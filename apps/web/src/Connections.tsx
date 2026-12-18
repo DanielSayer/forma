@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { connections, sources } from "./connectors";
+import { connections } from "./connectors";
 import { Button } from "./ui/button";
 
 export function Connections() {
@@ -25,14 +25,16 @@ function Connection({ connection }: { connection: (typeof connections)[number] }
       if (connected) {
         await connection.disconnect();
         setConnected(false);
-      } else await connection.connect();
+      } else {
+        await connection.connect();
+        setConnected(await connection.connected());
+        window.dispatchEvent(new Event("forma.sourceChange"));
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Connection unavailable.");
       if (connected) setConnected(await connection.connected().catch(() => false));
     } finally {
       if (connected) {
-        sources.clear();
-        localStorage.setItem("forma.sourceChange", crypto.randomUUID());
         window.dispatchEvent(new Event("forma.sourceChange"));
       }
       setBusy(false);

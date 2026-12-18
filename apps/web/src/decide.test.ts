@@ -1,10 +1,4 @@
-import { request as send, createServer, type IncomingMessage } from "node:http";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
-import type { Connect, ViteDevServer } from "vite";
-import { generator } from "../generator";
 import { decideOpenAI } from "../server/openai";
 import { directions } from "../server/decision";
 import { apiModel } from "../server/apiModel";
@@ -113,85 +107,4 @@ test("the tablet sends the same decision request as the development server", asy
   await expect(
     decideOnDevice(limited, { provider: "openai", model: apiModel, input: turn }),
   ).rejects.toThrow("OpenAI usage or rate limit reached.");
-});
-
-/** Runs the real development middleware on a loopback port, with OpenAI replaced by `openai`. */
-async function devServer(openai: typeof fetch) {
-  vi.stubEnv("OPENAI_API_KEY", "sk-fixture");
-  vi.stubEnv("FORMA_OPENAI_MODEL", "fixture-api-model");
-  vi.stubGlobal("fetch", openai);
-  let handler: Connect.NextHandleFunction = () => {};
-  const plugin = generator() as { configureServer: (server: ViteDevServer) => void };
-  plugin.configureServer({
-    config: { mode: "test", envDir: await mkdtemp(join(tmpdir(), "forma-env-")) },
-    middlewares: { use: (_: string, h: Connect.NextHandleFunction) => (handler = h) },
-  } as unknown as ViteDevServer);
-  const http = createServer((req, res) => {
-    req.url = req.url!.replace(/^\/api/, "");
-    handler(req as Connect.IncomingMessage, res, () => {});
-  });
-  await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
-  const port = (http.address() as { port: number }).port;
-  const post = (path: string, body: unknown) =>
-    new Promise<{ status: number; body: unknown; usage?: unknown }>((resolve, reject) => {
-      const host = "127.0.0.1:" + port;
-      const req = send(
-        `http://${host}/api/${path}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Origin: "http://" + host },
-        },
-        async (res: IncomingMessage) => {
-          let text = "";
-          for await (const chunk of res) text += chunk;
-          const header = res.headers["x-forma-usage"];
-          resolve({
-            status: res.statusCode!,
-            body: JSON.parse(text),
-            usage: typeof header === "string" ? JSON.parse(header) : undefined,
-          });
-        },
-      );
-      req.on("error", reject).end(JSON.stringify(body));
-    });
-  return { post, close: () => http.close() };
-}
-
-test("the browser's /api/decide returns the decision itself using the configured API model", async () => {
-  let sent: Record<string, any> = {};
-  const server = await devServer(async (_, init) => {
-    sent = JSON.parse(String(init?.body));
-    return completed(valid);
-  });
-  try {
-    const ok = await server.post("decide", { input: turn, provider: "openai" });
-    expect(ok).toEqual({
-      status: 200,
-      body: clarify,
-      usage: { model: "fixture-model", input: 40, output: 8 },
-    });
-    expect(sent.model).toBe("fixture-api-model");
-    expect(JSON.parse(sent.input[0].content)).toEqual(turn);
-
-    expect((await server.post("decide", { provider: "openai" })).status).toBe(400);
-    expect(await server.post("decide", { input: turn })).toMatchObject({
-      status: 400,
-      body: { error: expect.stringContaining("Choose OpenAI API or ChatGPT plan") },
-    });
-  } finally {
-    server.close();
-  }
-});
-
-test("the browser's /api/decide reports a provider error instead of an invalid decision", async () => {
-  const server = await devServer(async () => completed(invalidRaw));
-  try {
-    expect(await server.post("decide", { input: turn, provider: "openai" })).toEqual({
-      status: 502,
-      usage: { model: "fixture-model", input: 40, output: 8 },
-      body: { error: "OpenAI returned an invalid reply. Try again." },
-    });
-  } finally {
-    server.close();
-  }
 });
