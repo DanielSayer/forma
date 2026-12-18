@@ -17,7 +17,7 @@ public final class KeystoreVault implements Vault {
     private static final String ALIAS = "forma.credentials";
     private static final int IV = 12;
 
-    private synchronized SecretKey key() throws GeneralSecurityException {
+    private static synchronized SecretKey key() throws GeneralSecurityException {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         try {
             store.load(null);

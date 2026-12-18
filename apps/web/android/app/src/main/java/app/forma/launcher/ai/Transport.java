@@ -7,7 +7,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-/** Sends one request to a fixed OpenAI endpoint. Tests substitute this remote boundary. */
+/** Sends one request to an allowed HTTPS endpoint. Tests substitute this remote boundary. */
 public interface Transport {
     Reply send(String method, String url, Map<String, String> headers, byte[] body) throws IOException;
 
@@ -16,7 +16,12 @@ public interface Transport {
         public final int status;
         public final InputStream body;
 
-        public Reply(int status, InputStream body) {
+        public final String session;
+
+        public Reply(int status, InputStream body) { this(status, null, body); }
+
+        public Reply(int status, String session, InputStream body) {
+            this.session = session;
             this.status = status;
             this.body = body;
         }

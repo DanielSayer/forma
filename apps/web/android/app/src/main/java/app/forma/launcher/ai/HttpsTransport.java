@@ -10,9 +10,17 @@ import javax.net.ssl.HttpsURLConnection;
 
 public final class HttpsTransport implements Transport {
 
+    private final java.util.function.Predicate<String> allowed;
+
+    public HttpsTransport() { this(Endpoints::isFixed); }
+
+    public HttpsTransport(java.util.function.Predicate<String> allowed) {
+        this.allowed = allowed;
+    }
+
     @Override
     public Reply send(String method, String url, Map<String, String> headers, byte[] body) throws IOException {
-        if (!Endpoints.isFixed(url)) throw new IOException("Destination not allowed");
+        if (!allowed.test(url)) throw new IOException("Destination not allowed");
         HttpsURLConnection connection = (HttpsURLConnection) new URL(url).openConnection();
         connection.setRequestMethod(method);
         connection.setInstanceFollowRedirects(false);
@@ -31,6 +39,6 @@ public final class HttpsTransport implements Transport {
         }
         int status = connection.getResponseCode();
         InputStream stream = status < 400 ? connection.getInputStream() : connection.getErrorStream();
-        return new Reply(status, stream == null ? new ByteArrayInputStream(new byte[0]) : stream);
+        return new Reply(status, connection.getHeaderField("Mcp-Session-Id"), stream == null ? new ByteArrayInputStream(new byte[0]) : stream);
     }
 }

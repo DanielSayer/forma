@@ -51,7 +51,7 @@ public final class Loopback implements AutoCloseable {
                 }
             } catch (SocketTimeoutException e) {
                 return false;
-            } catch (IOException e) {
+            } catch (IOException | IllegalArgumentException e) {
                 if (server.isClosed()) return false;
             }
         }

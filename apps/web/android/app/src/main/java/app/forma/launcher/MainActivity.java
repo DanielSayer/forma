@@ -16,6 +16,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(FormaAIPlugin.class);
+        registerPlugin(app.forma.launcher.sources.FormaCorosPlugin.class);
         registerPlugin(FormaVoicePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
