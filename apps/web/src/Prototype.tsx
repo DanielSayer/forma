@@ -23,6 +23,7 @@ import { loadLibrary, saveLibrary, type Library } from "./library";
 import { parseCommand, type Command } from "./commands";
 import { respond, respondToVoice } from "./requests";
 import { generateTool, runAgent, type Outcome, type Turn } from "./agent";
+import { sourcePlan } from "./sourcePlan";
 import { useVoice } from "./useVoice";
 import type { Context } from "./context";
 import { applyCommand, showDue } from "./environment";
@@ -245,7 +246,9 @@ export function Prototype() {
       if (edit) {
         const entry = library.entries.find((e) => e.id === edit.id && !e.deleted);
         if (!entry) throw Error("That app is no longer available.");
-        outcome = await generateTool(source, library, edit.instruction, entry);
+        outcome = edit.plan
+          ? await sourcePlan(edit.plan, library)
+          : await generateTool(source, library, edit.instruction, entry);
       } else {
         outcome = await runAgent(source, library, request, history.current, spoken);
       }
@@ -256,11 +259,17 @@ export function Prototype() {
       else {
         history.current = [
           ...history.current.slice(-5),
-          { request, reply: outcome.message, id: outcome.id, time: Date.now() },
+          {
+            request,
+            reply: outcome.bindings ? "Displayed source readings." : outcome.message,
+            bindings: outcome.bindings,
+            id: outcome.id,
+            time: Date.now(),
+          },
         ];
         setNotice(outcome.message);
       }
-      if (spoken) void voice.speak(outcome.message);
+      if (spoken) void voice.speak(outcome.private ? "The result is on screen." : outcome.message);
       else setPrompt("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "I couldn't complete that request.");

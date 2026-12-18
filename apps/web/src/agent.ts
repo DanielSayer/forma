@@ -1,4 +1,6 @@
-import { parseGeneratedDefinition } from "@forma/runtime";
+import { sources } from "./connectors";
+import { sourcePlan, type SourcePlan } from "./sourcePlan";
+import { parseGeneratedDefinition, type Dashboard } from "@forma/runtime";
 import { act, controlInstructions, inspect } from "./agentControls";
 import { applyCommand } from "./environment";
 import type { Result } from "./Inspector";
@@ -8,14 +10,22 @@ type Provider = {
   decide(input: unknown): Promise<unknown>;
   generate(prompt: string, definition?: unknown): Promise<Result>;
 };
-export type Turn = { request: string; reply: string; id?: string; time: number };
+export type Turn = {
+  bindings?: Dashboard;
+  request: string;
+  reply: string;
+  id?: string;
+  time: number;
+};
 export type Outcome = {
+  bindings?: Dashboard;
+  private?: boolean;
   message: string;
   library?: Library;
   id?: string;
   generated?: Result;
   home?: boolean;
-  edit?: { id: string; instruction: string };
+  edit?: { id: string; instruction: string; plan?: SourcePlan };
 };
 
 export async function generateTool(
@@ -24,8 +34,10 @@ export async function generateTool(
   instruction: string,
   target?: Entry,
 ): Promise<Outcome> {
+  if (target?.app.definition.dashboard) throw Error("Use dashboard bindings to edit this app.");
   const generated = await source.generate(instruction, target?.app.definition);
   const definition = parseGeneratedDefinition(generated.definition);
+  if (definition.dashboard) throw Error("Use a validated data request to create a dashboard.");
   const next = target ? editApp(library, target.id, definition) : createApp(library, definition);
   const id = target?.id ?? next.active!;
   const entry = next.entries.find((e) => e.id === id)!;
@@ -47,7 +59,8 @@ export async function runAgent(
 ): Promise<Outcome> {
   const entries = library.entries.filter((e) => !e.deleted);
   const { decision } = await import("../server/decision");
-  const apps = entries.map(({ id, name }) => ({
+  const apps = entries.map(({ id, name, app }) => ({
+    bindings: app.definition.dashboard,
     id,
     name,
     widget: library.widgets.find((w) => w.id === id)?.size,
@@ -71,6 +84,7 @@ export async function runAgent(
       request,
       recent,
       apps,
+      sources: sources.catalogue(),
       focused: library.active,
       localTime: new Date(now).toString(),
       observations: Object.fromEntries(observations),
@@ -87,7 +101,12 @@ export async function runAgent(
   let plan = await choose();
   if (plan.tool === "inspect") {
     const { intent, ids } = plan;
-    for (const id of ids) observations.set(id, inspect(find(id)));
+    for (const id of ids) {
+      const target = find(id);
+      if (target.app.definition.dashboard)
+        throw Error("Ask for a reading from the connected source.");
+      observations.set(id, inspect(target));
+    }
     plan = await choose(intent);
     if (
       plan.tool !== "clarify" &&
@@ -95,6 +114,17 @@ export async function runAgent(
       !(intent === "act" && plan.tool === "act")
     )
       throw Error("I couldn't verify that request. Nothing changed.");
+  }
+  if (plan.tool === "query" || plan.tool === "dashboard") {
+    if (plan.tool === "dashboard" && plan.id !== null && spoken) {
+      const target = find(plan.id);
+      return {
+        id: target.id,
+        message: "Update " + target.name + "?",
+        edit: { id: target.id, instruction: request, plan },
+      };
+    }
+    return sourcePlan(plan, library);
   }
   if (plan.tool === "clarify") return { message: plan.message };
   if (plan.tool === "home")

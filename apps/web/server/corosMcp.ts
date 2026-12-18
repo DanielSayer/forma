@@ -88,7 +88,7 @@ export async function queryRuns(endpoint: string, access: string, start: string,
 // such as "1. Run(100) — 2026-10-03" followed by "Duration: 2:12:38 | Distance: 12.03 km".
 // The request already filters by sport code, so every entry counts as a run.
 export function parseSportRecords(text: string): RunRecord[] {
-  if(text.trimStart().startsWith('"')) text=JSON.parse(text);
+  if (text.trimStart().startsWith('"')) text = JSON.parse(text);
   const expected = /\((\d+) records?\)/i.exec(text);
   const blocks = text.split(/^\s*\d+\.\s+/m).slice(1);
   if (!expected && !/\b0 records?\b|no (sport )?records/i.test(text) && blocks.length === 0)
