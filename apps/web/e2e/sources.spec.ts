@@ -1,3 +1,4 @@
+import { mockSpeech, say, spoken } from "./speech";
 import { expect, test, type Page } from "@playwright/test";
 import { widget, openSettings, appWindow } from "./os";
 const weather = {
@@ -111,4 +112,44 @@ test("one-off readings, mixed widget, refresh, edit, reload and disconnect", asy
   await expect(card.getByText("20 km", { exact: true })).toHaveCount(0);
   await expect(card.getByText("26.5°C")).toBeVisible();
   expect(decisions).toBe(3);
+});
+
+test("spoken private readings stay out of speech and follow-up context, then refresh without inference", async ({
+  page,
+}) => {
+  await mockSpeech(page);
+  await page.clock.install();
+  let km = 19.73,
+    decisions = 0;
+  await page.route("**/api/coros/runs", (route) => {
+    const { end } = route.request().postDataJSON();
+    return route.fulfill({ json: { runs: [{ date: end, km }] } });
+  });
+  await page.route("**/api/decide", (route) => {
+    const { input } = route.request().postDataJSON();
+    decisions++;
+    if (decisions === 1) return route.fulfill({ json: { tool: "query", bindings: [distance] } });
+    expect(input.recent[0].bindings).toEqual([distance]);
+    expect(JSON.stringify(input)).not.toContain("19.73");
+    return route.fulfill({
+      json: {
+        tool: "dashboard",
+        id: null,
+        name: "Progress",
+        pin: true,
+        bindings: input.recent[0].bindings,
+      },
+    });
+  });
+  await page.goto("/");
+  await say(page, "How far have I run this week?");
+  await expect(page.getByText(/This week 19.73 km/)).toBeVisible();
+  expect(await spoken(page)).toEqual(["The result is on screen."]);
+  await ask(page, "Put that on Home");
+  const card = widget(page, "Progress");
+  await expect(card.getByText("19.73 km")).toBeVisible();
+  km = 24.12;
+  await page.clock.fastForward(6 * 60000);
+  await expect(card.getByText("24.12 km")).toBeVisible();
+  expect(decisions).toBe(2);
 });
