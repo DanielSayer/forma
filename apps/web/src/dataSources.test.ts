@@ -57,3 +57,24 @@ test("reject unknown connectors, extra arguments, invalid fields and text arithm
     expect(() => sources.resolve({ ...usage, ...patch })).toThrow();
   }
 });
+test("a failed refresh cannot expose old private readings or make a public snapshot appear fresh", async () => {
+  for (const privateSource of [false, true]) {
+    let online = true;
+    const sources = new Sources({
+      power: {
+        ...meter,
+        private: privateSource,
+        async read(params) {
+          if (!online) throw Error("Unavailable");
+          return meter.read(params);
+        },
+      },
+    });
+    await sources.read(usage);
+    online = false;
+    for (const force of [true, false]) {
+      if (privateSource) await expect(sources.read(usage, force)).rejects.toThrow("Unavailable");
+      else expect((await sources.read(usage, force)).stale).toBe(true);
+    }
+  }
+});

@@ -84,9 +84,6 @@ export function Prototype() {
           (result === "connected" ? " connected." : " could not connect. Try again in Settings."),
       );
       url.searchParams.delete(connection.id);
-      historyReplace(url);
-    }
-    function historyReplace(url: URL) {
       window.history.replaceState(window.history.state, "", url);
     }
     function reset() {

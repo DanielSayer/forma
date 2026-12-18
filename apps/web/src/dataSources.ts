@@ -11,8 +11,27 @@ export type Source = {
   read: (parameters: Record<string, string>) => Promise<DataRow[]>;
 };
 type Snapshot = { rows: DataRow[]; time: number };
-type Cache = { snapshot?: Snapshot; pending?: Promise<Snapshot> };
+type Cache = { failed?: boolean; snapshot?: Snapshot; pending?: Promise<Snapshot> };
 export class Sources {
+  private listeners = new Set<(key: string, snapshot?: Snapshot, error?: unknown) => void>();
+  subscribe(binding: Binding, update: (result: { reading: Reading } | { error: string }) => void) {
+    const { key, unit } = this.resolve(binding);
+    const listener = (changed: string, snapshot?: Snapshot, error?: unknown) => {
+      if (key !== changed) return;
+      if (!snapshot)
+        return update({ error: error instanceof Error ? error.message : "Source unavailable." });
+      update({
+        reading: {
+          values: measure(binding, snapshot.rows),
+          unit,
+          time: snapshot.time,
+          stale: !!error,
+        },
+      });
+    };
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
   private cache = new Map<string, Cache>();
   constructor(private sources: Record<string, Source>) {}
   catalogue() {
@@ -55,7 +74,14 @@ export class Sources {
     this.cache.set(key, cache);
     let result = cache.snapshot;
     let stale = false;
-    if (force || !result || Date.now() - result.time >= provider.refreshMs) {
+    if (
+      force ||
+      cache.failed ||
+      cache.pending ||
+      !result ||
+      Date.now() - result.time >= provider.refreshMs ||
+      new Date(result.time).toDateString() !== new Date().toDateString()
+    ) {
       cache.pending ??= provider
         .read(params)
         .then((rows) => {
@@ -71,7 +97,18 @@ export class Sources {
             )
           )
             throw Error("Invalid readings from " + provider.name + ".");
-          return (cache.snapshot = { rows, time: Date.now() });
+          if (this.cache.get(key) !== cache) throw Error("Data source changed.");
+          cache.failed = false;
+          cache.snapshot = { rows, time: Date.now() };
+          for (const listener of this.listeners) listener(key, cache.snapshot);
+          return cache.snapshot;
+        })
+        .catch((error) => {
+          cache.failed = true;
+          if (provider.private) cache.snapshot = undefined;
+          if (this.cache.get(key) === cache)
+            for (const listener of this.listeners) listener(key, cache.snapshot, error);
+          throw error;
         })
         .finally(() => {
           cache.pending = undefined;

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { widget, openSettings } from "./os";
+import { widget, openSettings, appWindow } from "./os";
 const weather = {
   source: "forecast",
   parameters: [{ key: "place", value: "Brisbane" }],
@@ -88,8 +88,13 @@ test("one-off readings, mixed widget, refresh, edit, reload and disconnect", asy
   await expect(card.getByText("17.34 km")).toBeInViewport();
   await expect(card.getByText("26.5°C")).toBeInViewport();
   await expect(card.getByText(/22.66 km remaining/)).toBeVisible();
+  await card.getByLabel("Expand Morning").click();
+  const expanded = appWindow(page, "Morning");
+  await expect(expanded.getByText("17.34 km")).toBeVisible();
   km = 15;
-  await card.getByLabel("Refresh readings").click();
+  await expanded.getByLabel("Refresh readings").click();
+  await expect(expanded.getByText("20 km", { exact: true })).toBeVisible();
+  await expanded.getByRole("button", { name: /Close/ }).click();
   await expect(card.getByText("20 km", { exact: true })).toBeVisible();
   expect(decisions).toBe(2);
   await ask(page, "Change the goal to 45 km");

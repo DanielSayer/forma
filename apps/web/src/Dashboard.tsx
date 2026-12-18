@@ -31,6 +31,19 @@ export function Dashboard({ bindings }: { bindings: Bindings }) {
       }
       pending = false;
     }
+    const unsubscribe = bindings.map((binding, i) => {
+      try {
+        return sources.subscribe(binding, (result) =>
+          setResults((previous) => {
+            const next = [...previous];
+            next[i] = result;
+            return next;
+          }),
+        );
+      } catch {
+        return undefined;
+      }
+    });
     void refresh(retry > 0);
     const resume = () => void refresh();
     const timer = setInterval(resume, 60000);
@@ -38,6 +51,7 @@ export function Dashboard({ bindings }: { bindings: Bindings }) {
     window.addEventListener("online", resume);
     return () => {
       active = false;
+      for (const stop of unsubscribe) stop?.();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("online", resume);
