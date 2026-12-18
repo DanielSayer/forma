@@ -1,31 +1,17 @@
 import { expect, test } from "vitest";
-import { weeklyTotals } from "./coros";
+import { dateRange } from "./periods";
 import { parseSportRecords } from "../server/corosMcp";
 
-test("weekly totals split runs into this Monday-to-Sunday week and the previous week", () => {
-  const sunday = new Date(2026, 11, 20, 22, 0);
-  const totals = weeklyTotals(
-    [
-      { date: "2026-12-07", km: 9 },
-      { date: "2026-12-13", km: 5.5 },
-      { date: "2026-12-14", km: 10.01 },
-      { date: "2026-12-14", km: 3.02 },
-      { date: "2026-12-20", km: 21.1 },
-      { date: "2026-12-21", km: 4 },
-    ],
-    sunday,
-  );
-  expect(totals).toEqual({
-    km: 34.13,
-    previousKm: 14.5,
-    runs: 3,
-    daily: [13.03, 0, 0, 0, 0, 0, 21.1],
-  });
-  expect(weeklyTotals([{ date: "2026-12-20", km: 21.1 }], new Date(2026, 11, 21)).previousKm).toBe(
-    21.1,
-  );
+test("calendar and rolling periods follow local dates across year and week boundaries",()=>{
+ const now=new Date(2027,0,3,22);
+ expect(dateRange("week",now)).toEqual({start:"2026-12-28",end:"2027-01-03"});
+ expect(dateRange("previousWeek",new Date(2027,0,4))).toEqual(dateRange("week",now));
+ expect(dateRange("previousMonth",now)).toEqual({start:"2026-12-01",end:"2026-12-31"});
+ expect(dateRange("last7",new Date(2027,0,4))).toEqual({start:"2026-12-29",end:"2027-01-04"});
 });
-
+test("accepts JSON encoded MCP text without retaining location or coordinates",()=>{
+ expect(parseSportRecords(JSON.stringify("Sport Records (1 records)\n1. Outdoor Run - 2026-12-08\n Location: Sample\n Distance: 3.2 km"))).toEqual([{date:"2026-12-08",km:3.2}]);
+});
 test("sport records parse distances and reject responses that would undercount", () => {
   const text = `Sport Records — 2026-12-07 to 2026-12-18 (3 records)
 
