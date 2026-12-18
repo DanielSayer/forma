@@ -104,15 +104,15 @@ function readForecast(place: string, body: unknown): Weather {
     temperature: required(current.temperature_2m),
     high: required(numbers(daily.temperature_2m_max)[0]),
     low: required(numbers(daily.temperature_2m_min)[0]),
-    rain: numbers(daily.precipitation_probability_max)[0] ?? 0,
+    rain: required(numbers(daily.precipitation_probability_max)[0]),
     conditions: describe(current.weather_code),
     tomorrowHigh: required(numbers(daily.temperature_2m_max)[1]),
     tomorrowLow: required(numbers(daily.temperature_2m_min)[1]),
-    tomorrowRain: numbers(daily.precipitation_probability_max)[1] ?? 0,
+    tomorrowRain: required(numbers(daily.precipitation_probability_max)[1]),
     hourly: times.flatMap((time, index) => {
       const temperature = temperatures[index];
       if (!days.slice(0, 2).includes(time.slice(0, 10)) || temperature === undefined) return [];
-      return [{ time, temperature, rain: rains[index] ?? 0 }];
+      return [{ time, temperature, rain: required(rains[index]) }];
     }),
   };
 }
@@ -120,7 +120,7 @@ function readForecast(place: string, body: unknown): Weather {
 async function getJson(url: URL, purpose: string): Promise<unknown> {
   let response: Response;
   try {
-    response = await fetch(url);
+    response = await fetch(url, { signal: AbortSignal.timeout(15000) });
   } catch {
     throw new Error(`Couldn't reach the weather service for the ${purpose}.`);
   }

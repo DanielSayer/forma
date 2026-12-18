@@ -38,13 +38,13 @@ function forecast() {
     hourly: {
       time,
       temperature_2m: time.map((_, index) => 20 + (index % 24) / 2),
-      precipitation_probability: time.map((_, index) => (index === 5 ? null : index)),
+      precipitation_probability: time.map((_, index) => index),
     },
     daily: {
       time: ["2026-12-18", "2026-12-19"],
       temperature_2m_max: [33.1, 30.4],
       temperature_2m_min: [22, 21.5],
-      precipitation_probability_max: [60, null],
+      precipitation_probability_max: [60, 0],
     },
   };
 }
@@ -83,7 +83,7 @@ test("reports Brisbane's current, daily and local hourly weather in Celsius", as
   });
   expect(weather.hourly).toHaveLength(48);
   expect(weather.hourly[0]).toEqual({ time: "2026-12-18T00:00", temperature: 20, rain: 0 });
-  expect(weather.hourly[5]?.rain).toBe(0);
+  expect(weather.hourly[5]?.rain).toBe(5);
   expect(weather.hourly[47]).toEqual({ time: "2026-12-19T23:00", temperature: 31.5, rain: 47 });
   const params = requests[1]!.searchParams;
   expect([params.get("latitude"), params.get("longitude"), params.get("timezone")]).toEqual([
@@ -129,4 +129,11 @@ test("explains unknown places, failed requests and incomplete forecasts", async 
     vi.fn(async () => Promise.reject(new TypeError("offline"))),
   );
   await expect(fetchWeather("Brisbane")).rejects.toThrow("Couldn't reach the weather service");
+});
+test("does not present missing rain data as a dry forecast", async () => {
+  serve([brisbane], {
+    ...forecast(),
+    daily: { ...forecast().daily, precipitation_probability_max: [20, null] },
+  });
+  await expect(fetchWeather("Brisbane")).rejects.toThrow("incomplete forecast");
 });
